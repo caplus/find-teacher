@@ -1,0 +1,1593 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>瑜珈教練代課系統 - 升級版</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes slideDown { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes zoomIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    @keyframes swing {
+      0%, 100% { transform: rotate(0deg); }
+      20% { transform: rotate(-15deg); }
+      40% { transform: rotate(10deg); }
+      60% { transform: rotate(-10deg); }
+      80% { transform: rotate(5deg); }
+    }
+    .animate-in.fade-in { animation: fadeIn 0.3s ease-out forwards; }
+    .animate-in.slide-in-from-bottom-4 { animation: slideUp 0.4s ease-out forwards; }
+    .animate-in.slide-in-from-top-4 { animation: slideDown 0.3s ease-out forwards; }
+    .animate-in.zoom-in-95, .animate-in.zoom-in { animation: zoomIn 0.2s ease-out forwards; }
+    .animate-swing { animation: swing 1s ease-in-out infinite; transform-origin: top center; }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-pink-50 to-purple-50 text-gray-800 font-sans min-h-screen">
+  <div id="root"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCARgXIaT6tPJrHI91M65u7IclViaWwuBk",
+      authDomain: "find-teacher-1a48a.firebaseapp.com",
+      projectId: "find-teacher-1a48a",
+      storageBucket: "find-teacher-1a48a.firebasestorage.app",
+      messagingSenderId: "1033655544639",
+      appId: "1:1033655544639:web:3cce2d4b5bce713a5f418a",
+      measurementId: "G-RNHN2BZP0V"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    window.fsDb = db;
+    window.fsAuth = auth;
+    window.fsMethods = { signInAnonymously, onAuthStateChanged, signOut, doc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot, collection, writeBatch };
+  </script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, useMemo } = React;
+
+    const Icon = ({ paths, size=24, className="", fill="none", color="currentColor" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>{paths}</svg>
+    );
+
+    const Home = (p) => <Icon {...p} paths={<><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></>} />;
+    const PlusCircle = (p) => <Icon {...p} paths={<><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></>} />;
+    const User = (p) => <Icon {...p} paths={<><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></>} />;
+    const MapPin = (p) => <Icon {...p} paths={<><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></>} />;
+    const Clock = (p) => <Icon {...p} paths={<><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></>} />;
+    const Calendar = (p) => <Icon {...p} paths={<><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></>} />;
+    const ChevronLeft = (p) => <Icon {...p} paths={<polyline points="15 18 9 12 15 6"/>} />;
+    const Star = (p) => <Icon {...p} fill={p.fill || "none"} paths={<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>} />;
+    const MessageCircle = (p) => <Icon {...p} paths={<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>} />;
+    const Send = (p) => <Icon {...p} paths={<><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></>} />;
+    const Trash2 = (p) => <Icon {...p} paths={<><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></>} />;
+    const CheckCircle2 = (p) => <Icon {...p} paths={<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></>} />;
+    const XCircle = (p) => <Icon {...p} paths={<><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></>} />;
+    const AlertCircle = (p) => <Icon {...p} paths={<><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></>} />;
+    const Edit2 = (p) => <Icon {...p} paths={<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>} />;
+    const Flame = (p) => <Icon {...p} paths={<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>} />;
+    const TrendingUp = (p) => <Icon {...p} paths={<><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></>} />;
+    const Wallet = (p) => <Icon {...p} paths={<><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></>} />;
+    const Award = (p) => <Icon {...p} paths={<><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></>} />;
+    const LogOut = (p) => <Icon {...p} paths={<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></>} />;
+    const Bell = (p) => <Icon {...p} paths={<><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></>} />;
+    const Shield = (p) => <Icon {...p} paths={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></>} />;
+    const Layers = (p) => <Icon {...p} paths={<><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></>} />;
+
+    const TAIWAN_REGIONS = {
+      "台北市": ["中正區", "大同區", "中山區", "松山區", "大安區", "萬華區", "信義區", "士林區", "北投區", "內湖區", "南港區", "文山區"],
+      "新北市": ["板橋區", "三重區", "中和區", "永和區", "新莊區", "新店區", "樹林區", "鶯歌區", "三峽區", "淡水區", "汐止區", "瑞芳區", "土城區", "蘆洲區", "五股區", "泰山區", "林口區", "深坑區", "石碇區", "坪林區", "三芝區", "石門區", "八里區", "平溪區", "雙溪區", "貢寮區", "金山區", "萬里區", "烏來區"],
+      "桃園市": ["桃園區", "中壢區", "大溪區", "楊梅區", "蘆竹區", "大園區", "龜山區", "八德區", "龍潭區", "平鎮區", "新屋區", "觀音區", "復興區"],
+      "台中市": ["中區", "東區", "南區", "西區", "北區", "北屯區", "西屯區", "南屯區", "太平區", "大里區", "霧峰區", "烏日區", "豐原區", "后里區", "石岡區", "東勢區", "和平區", "新社區", "潭子區", "大雅區", "神岡區", "大肚區", "沙鹿區", "龍井區", "梧棲區", "清水區", "大甲區", "外埔區", "大安區"],
+      "台南市": ["中西區", "東區", "南區", "北區", "安平區", "安南區", "永康區", "歸仁區", "新化區", "左鎮區", "玉井區", "楠西區", "南化區", "仁德區", "關廟區", "龍崎區", "官田區", "麻豆區", "佳里區", "西港區", "七股區", "將軍區", "學甲區", "北門區", "新營區", "後壁區", "白河區", "東山區", "六甲區", "下營區", "柳營區", "鹽水區", "善化區", "大內區", "山上區", "新市區", "安定區"],
+      "高雄市": ["新興區", "前金區", "苓雅區", "鹽埕區", "鼓山區", "旗津區", "前鎮區", "三民區", "楠梓區", "小港區", "左營區", "仁武區", "大社區", "岡山區", "路竹區", "阿蓮區", "田寮區", "燕巢區", "橋頭區", "梓官區", "彌陀區", "永安區", "湖內區", "鳳山區", "大寮區", "林園區", "鳥松區", "大樹區", "旗山區", "美濃區", "六龜區", "內門區", "杉林區", "甲仙區", "桃源區", "那瑪夏區", "茂林區", "茄萣區"],
+      "基隆市": ["仁愛區", "信義區", "中正區", "中山區", "安樂區", "暖暖區", "七堵區"],
+      "新竹市": ["東區", "北區", "香山區"],
+      "嘉義市": ["東區", "西區"],
+      "新竹縣": ["竹北市", "竹東鎮", "新埔鎮", "關西鎮", "湖口鄉", "新豐鄉", "芎林鄉", "橫山鄉", "北埔鄉", "寶山鄉", "峨眉鄉", "尖石鄉", "五峰鄉"],
+      "苗栗縣": ["苗栗市", "苑裡鎮", "通霄鎮", "竹南鎮", "頭份市", "後龍鎮", "卓蘭鎮", "大湖鄉", "公館鄉", "銅鑼鄉", "南庄鄉", "頭屋鄉", "三義鄉", "西湖鄉", "造橋鄉", "三灣鄉", "獅潭鄉", "泰安鄉"],
+      "彰化縣": ["彰化市", "鹿港鎮", "和美鎮", "線西鄉", "伸港鄉", "福興鄉", "秀水鄉", "花壇鄉", "芬園鄉", "員林市", "溪湖鎮", "田中鎮", "大村鄉", "埔鹽鄉", "埔心鄉", "永靖鄉", "社頭鄉", "二水鄉", "北斗鎮", "二林鎮", "田尾鄉", "埤頭鄉", "芳苑鄉", "大城鄉", "竹塘鄉", "溪州鄉"],
+      "南投縣": ["南投市", "埔里鎮", "草屯鎮", "竹山鎮", "集集鎮", "名間鄉", "鹿谷鄉", "中寮鄉", "魚池鄉", "國姓鄉", "水里鄉", "信義鄉", "仁愛鄉"],
+      "雲林縣": ["斗六市", "斗南鎮", "虎尾鎮", "西螺鎮", "土庫鎮", "北港鎮", "古坑鄉", "大埤鄉", "莿桐鄉", "林內鄉", "二崙鄉", "崙背鄉", "麥寮鄉", "東勢鄉", "褒忠鄉", "臺西鄉", "元長鄉", "四湖鄉", "口湖鄉", "水林鄉"],
+      "嘉義縣": ["太保市", "朴子市", "布袋鎮", "大林鎮", "民雄鄉", "溪口鄉", "新港鄉", "六腳鄉", "東石鄉", "義竹鄉", "鹿草鄉", "水上鄉", "中埔鄉", "竹崎鄉", "梅山鄉", "番路鄉", "大埔鄉", "阿里山鄉"],
+      "屏東縣": ["屏東市", "潮州鎮", "東港鎮", "恆春鎮", "萬丹鄉", "長治鄉", "麟洛鄉", "九如鄉", "里港鄉", "鹽埔鄉", "高樹鄉", "萬巒鄉", "內埔鄉", "竹田鄉", "新埤鄉", "枋寮鄉", "新園鄉", "崁頂鄉", "林邊鄉", "南州鄉", "佳冬鄉", "琉球鄉", "車城鄉", "滿州鄉", "枋山鄉", "三地門鄉", "霧臺鄉", "瑪家鄉", "泰武鄉", "來義鄉", "春日鄉", "獅子鄉", "牡丹鄉"],
+      "宜蘭縣": ["宜蘭市", "羅東鎮", "蘇澳鎮", "頭城鎮", "礁溪鄉", "壯圍鄉", "員山鄉", "冬山鄉", "五結鄉", "三星鄉", "大同鄉", "南澳鄉"],
+      "花蓮縣": ["花蓮市", "鳳林鎮", "玉里鎮", "新城鄉", "吉安鄉", "壽豐鄉", "光復鄉", "豐濱鄉", "瑞穗鄉", "富里鄉", "秀林鄉", "萬榮鄉", "卓溪鄉"],
+      "台東縣": ["臺東市", "成功鎮", "關山鎮", "卑南鄉", "大武鄉", "太麻里鄉", "東河鄉", "長濱鄉", "鹿野鄉", "池上鄉", "綠島鄉", "延平鄉", "海端鄉", "達仁鄉", "金峰鄉", "蘭嶼鄉"],
+      "澎湖縣": ["馬公市", "湖西鄉", "白沙鄉", "西嶼鄉", "望安鄉", "七美鄉"],
+      "金門縣": ["金城鎮", "金湖鎮", "金沙鎮", "金寧鄉", "烈嶼鄉", "烏坵鄉"],
+      "連江縣": ["南竿鄉", "北竿鄉", "莒光鄉", "東引鄉"]
+    };
+
+    const MOCK_USERS = [
+      { id: 'u1', role: 'ADMIN', name: '艾莉絲 (Alice)', avatar: 'https://i.pravatar.cc/150?u=u1', bio: '專職於空中瑜珈與皮拉提斯，曾於成吉思汗、dw yoga 擔任約聘教練。', skills: ['空中瑜珈', '皮拉提斯'], certificates: ['RYT200', '空中瑜珈一級'], bank_account: '台新(812) 2888-1234-5678', notification_prefs: { enabled: true, regions: ['台北市大安區'] } },
+      { id: 'u2', role: 'TEACHER', name: '鮑伯 (Bob)', avatar: 'https://i.pravatar.cc/150?u=u2', bio: '熱愛高強度間歇與 Zumba，帶動氣氛能力極佳。', skills: ['Zumba', '肌力訓練'], certificates: ['AFAA WT'], bank_account: '國泰(013) 0000-9876-5432', notification_prefs: { enabled: false, regions: [] } },
+      { id: 'u3', role: 'TEACHER', name: '克洛伊 (Chloe)', avatar: 'https://i.pravatar.cc/150?u=u3', bio: '十年瑜珈教學經驗，擅長陰瑜珈、流瑜珈。', skills: ['流瑜珈', '陰瑜珈'], certificates: ['RYT500', '墊上皮拉提斯'], bank_account: '玉山(808) 1111-2222-3333', notification_prefs: { enabled: true, regions: ['台中市西屯區'] } }
+    ];
+    
+    const INITIAL_CLASSES = [
+      { id: 'c1', requester_id: 'u1', course_name: '基礎空中環', region: '台北市大安區', location: 'DW Yoga 忠孝館', class_date: new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0], start_time: '14:00', end_time: '15:00', fee: 800, note: '需提早15分鐘開門準備', status: 'OPEN', payment_status: 'UNPAID', batch_group_id: null }
+    ];
+
+    const COURSE_TAGS = ['瑜珈', '皮拉提斯', '空中瑜珈', '皮拉提斯床', 'Zumba', 'TRX'];
+
+    const getTodayStr = () => new Date().toISOString().split('T')[0];
+    const getDayOfWeekStr = (dateString) => {
+        if (!dateString) return '';
+        const days = ['日', '一', '二', '三', '四', '五', '六'];
+        return `(${days[new Date(dateString).getDay()]})`;
+    };
+
+    const getUserRating = (userId, allReviews) => {
+      const userReviews = allReviews.filter(r => r.reviewee_id === userId);
+      if (userReviews.length === 0) return "5.0";
+      const sum = userReviews.reduce((acc, r) => acc + r.rating, 0);
+      return (sum / userReviews.length).toFixed(1);
+    };
+
+    const isUrgent = (dateStr, timeStr) => {
+      const diffHours = (new Date(`${dateStr}T${timeStr}`) - new Date()) / (1000 * 60 * 60);
+      return diffHours > 0 && diffHours <= 48;
+    };
+    
+    const getStatusLabel = (cls, apps) => {
+      const isPast = new Date(cls.class_date) < new Date(getTodayStr());
+      
+      if (cls.status === 'COMPLETED') {
+        if (cls.payment_status === 'RECEIVED_BY_B') return { text: '任務已結案', style: 'bg-gray-100 text-gray-600 border border-gray-200' };
+        if (cls.payment_status === 'PAID_BY_A') return { text: '待確認收款', style: 'bg-green-100 text-green-700 border border-green-200' };
+        return { text: '待結算費用', style: 'bg-indigo-100 text-indigo-700 border border-indigo-200' };
+      }
+      if (cls.status === 'MATCHED') return { text: '已確認代課', style: 'bg-teal-100 text-teal-700 border border-teal-200' };
+      
+      if (isPast && cls.status === 'OPEN') return { text: '已過期', style: 'bg-gray-100 text-gray-500 border border-gray-200' };
+
+      const activeApps = apps ? apps.filter(a => a.class_id === cls.id && a.status !== 'CANCELLED' && a.status !== 'REJECTED') : [];
+      if (activeApps.length > 0) return { text: '有人應徵等待中', style: 'bg-yellow-100 text-yellow-700 border border-yellow-200' };
+      
+      return { text: '徵求中・尚未應徵', style: 'bg-pink-100 text-pink-600 border border-pink-200' };
+    };
+
+    function App() {
+      const MY_LIFF_ID = "2011163978-5b1PqvOd";
+
+      const [authStatus, setAuthStatus] = useState('LOADING'); 
+      const [currentUser, setCurrentUser] = useState(null);
+      const [isTestMode, setIsTestMode] = useState(false);
+      
+      const [users, setUsers] = useState([]);
+      const [classes, setClasses] = useState([]);
+      const [applications, setApplications] = useState([]);
+      const [messages, setMessages] = useState([]);
+      const [reviews, setReviews] = useState([]);
+      const [notifications, setNotifications] = useState([]);
+      
+      const [currentView, setCurrentView] = useState('BOARD'); 
+      const [selectedClassId, setSelectedClassId] = useState(null);
+      const [showNotifModal, setShowNotifModal] = useState(false);
+      
+      const [toast, setToast] = useState(null);
+      const [confirmDialog, setConfirmDialog] = useState(null);
+
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'yoga-app-v3';
+
+      const getColRef = useCallback((colName) => {
+        if (!window.fsDb || !window.fsMethods) return null;
+        return window.fsMethods.collection(window.fsDb, 'artifacts', appId, 'public', 'data', colName);
+      }, [appId]);
+
+      const getDocRef = useCallback((colName, docId) => {
+        if (!window.fsDb || !window.fsMethods) return null;
+        return window.fsMethods.doc(window.fsDb, 'artifacts', appId, 'public', 'data', colName, docId);
+      }, [appId]);
+
+      const createNotification = useCallback((userId, message, classId) => {
+        if (!window.fsMethods) return;
+        const id = 'n' + Date.now() + Math.floor(Math.random()*1000);
+        const newNotif = { id, user_id: userId, message, class_id: classId, read: false, created_at: Date.now() };
+        window.fsMethods.setDoc(getDocRef('notifications', id), newNotif);
+      }, [getDocRef]);
+
+      useEffect(() => {
+        const checkReady = setInterval(() => {
+          if (window.fsAuth && window.fsMethods && window.liff) {
+            clearInterval(checkReady);
+            initAuth();
+          }
+        }, 100);
+      }, []);
+
+      const initAuth = async () => {
+        const { onAuthStateChanged, signInAnonymously } = window.fsMethods;
+        try {
+          await liff.init({ liffId: MY_LIFF_ID });
+          if (liff.isLoggedIn()) {
+             setIsTestMode(false);
+             const profileData = await liff.getProfile();
+             const cred = await signInAnonymously(window.fsAuth);
+             await checkAndInitUserProfile(cred.user.uid, profileData.displayName, profileData.pictureUrl, profileData.userId);
+          } else {
+             setAuthStatus('UNAUTHENTICATED');
+          }
+        } catch (error) {
+          setIsTestMode(true);
+          await switchTestUser(MOCK_USERS[0]);
+        }
+      };
+
+      const switchTestUser = async (mockUser) => {
+        const { signInAnonymously } = window.fsMethods;
+        try {
+           if(!window.fsAuth.currentUser) await signInAnonymously(window.fsAuth);
+           await checkAndInitUserProfile(mockUser.id, mockUser.name, mockUser.avatar, null, mockUser);
+        } catch(e) {
+           setAuthStatus('UNAUTHENTICATED');
+        }
+      }
+
+      const checkAndInitUserProfile = async (authUid, defaultName, avatarUrl, lineId, mockData = null) => {
+        const { getDoc, setDoc } = window.fsMethods;
+        const primaryUserId = lineId || authUid; 
+        const userRef = getDocRef('users', primaryUserId);
+        if (!userRef) return;
+
+        try {
+          const userSnap = await getDoc(userRef);
+          if (!userSnap.exists()) {
+             const newProfile = mockData ? { ...mockData, id: primaryUserId } : {
+               id: primaryUserId, line_id: lineId || null, name: defaultName || ("教練 " + primaryUserId.substring(0,4)),
+               avatar: avatarUrl || `https://api.dicebear.com/7.x/notionists/svg?seed=${primaryUserId}`, bio: '尚未填寫簡介。', skills: ['瑜珈'], certificates: [], bank_account: '',
+               role: 'TEACHER', notification_prefs: { enabled: true, regions: [] }
+             };
+             await setDoc(userRef, newProfile);
+             setCurrentUser(newProfile);
+          } else {
+             const existing = userSnap.data();
+             if(!existing.role) existing.role = 'TEACHER';
+             if(!existing.notification_prefs) existing.notification_prefs = { enabled: true, regions: [] };
+             setCurrentUser({ id: userSnap.id, ...existing });
+          }
+          setAuthStatus('AUTHENTICATED');
+        } catch (err) {
+          console.error("Error checking user profile:", err);
+        }
+      };
+
+      const handleLineLoginRequest = () => { if (!liff.isLoggedIn()) liff.login({ redirectUri: window.location.href }); };
+      const handleTestModeEnter = async () => { setIsTestMode(true); await switchTestUser(MOCK_USERS[0]); };
+      const handleLogout = async () => {
+        showConfirm("確定要登出嗎？", async () => {
+           if (window.liff && liff.isLoggedIn()) liff.logout();
+           if (window.fsAuth && window.fsMethods) await window.fsMethods.signOut(window.fsAuth);
+           setCurrentUser(null); setIsTestMode(false); setAuthStatus('UNAUTHENTICATED');
+        });
+      };
+
+      useEffect(() => {
+        if (authStatus !== 'AUTHENTICATED' || !currentUser) return;
+        const { onSnapshot, setDoc } = window.fsMethods;
+
+        const unsubUsers = onSnapshot(getColRef('users'), snap => {
+          const data = snap.docs.map(d => d.data());
+          if (data.length === 0 && isTestMode) MOCK_USERS.forEach(u => setDoc(getDocRef('users', u.id), u));
+          setUsers(data);
+        });
+        const unsubClasses = onSnapshot(getColRef('classes'), snap => {
+          const data = snap.docs.map(d => d.data());
+          if (data.length === 0 && classes.length === 0 && isTestMode) INITIAL_CLASSES.forEach(c => setDoc(getDocRef('classes', c.id), c));
+          setClasses(data);
+        });
+        const unsubApps = onSnapshot(getColRef('applications'), snap => setApplications(snap.docs.map(d => d.data())));
+        const unsubMsgs = onSnapshot(getColRef('messages'), snap => setMessages(snap.docs.map(d => d.data())));
+        const unsubReviews = onSnapshot(getColRef('reviews'), snap => setReviews(snap.docs.map(d => d.data())));
+        const unsubNotifs = onSnapshot(getColRef('notifications'), snap => setNotifications(snap.docs.map(d => d.data())));
+
+        return () => { unsubUsers(); unsubClasses(); unsubApps(); unsubMsgs(); unsubReviews(); unsubNotifs(); };
+      }, [authStatus, currentUser, getColRef, getDocRef, isTestMode]);
+
+      const computedUsers = users.map(u => ({
+        ...u,
+        avg_rating: getUserRating(u.id, reviews),
+        review_count: reviews.filter(r => r.reviewee_id === u.id).length
+      }));
+      const myFullProfile = computedUsers.find(u => u.id === currentUser?.id) || currentUser;
+
+      const myNotifs = notifications.filter(n => n.user_id === currentUser?.id).sort((a,b)=>b.created_at - a.created_at);
+      const unreadCount = myNotifs.filter(n => !n.read).length;
+
+      const showToast = (msg, type = 'success') => { setToast({ msg, type }); setTimeout(() => setToast(null), 3000); };
+      const showConfirm = (msg, onConfirm) => setConfirmDialog({ msg, onConfirm });
+      const navigateTo = (view, classId = null) => { setCurrentView(view); setSelectedClassId(classId); window.scrollTo(0, 0); };
+
+      if (authStatus === 'LOADING') return <div className="flex flex-col h-screen items-center justify-center bg-white"><div className="w-12 h-12 border-4 border-pink-500 border-t-transparent rounded-full animate-spin mb-4"></div><p className="text-gray-500 font-bold animate-pulse">連線中...</p></div>;
+      
+      if (currentUser?.status === 'SUSPENDED') {
+         return <div className="flex flex-col h-screen items-center justify-center bg-white p-6 text-center"><div className="w-20 h-20 bg-red-50 text-red-500 rounded-full flex items-center justify-center mb-6"><AlertCircle size={40}/></div><h1 className="text-2xl font-bold text-gray-800 mb-2">帳號已被停權</h1><p className="text-gray-500 text-sm">您的帳號違反社群規範，暫時無法使用代課系統。請聯繫管理員。</p><button onClick={handleLogout} className="mt-8 bg-gray-100 px-6 py-2 rounded-full font-bold">登出</button></div>;
+      }
+
+      if (authStatus === 'UNAUTHENTICATED') {
+        return (
+          <div className="flex flex-col h-screen items-center justify-center bg-gradient-to-br from-pink-50 to-purple-50 px-6 text-center animate-in fade-in">
+            <div className="w-20 h-20 bg-white rounded-3xl shadow-xl flex items-center justify-center mb-6 border-2 border-pink-100"><span className="text-3xl">🧘‍♀️</span></div>
+            <h1 className="text-2xl font-bold text-gray-800 mb-2">YogaSubstitute</h1>
+            <p className="text-gray-500 text-sm mb-10 leading-relaxed">全台最大瑜珈代課即時媒合平台<br/>尋找好老師，救火不求人</p>
+            <button onClick={handleLineLoginRequest} className="w-full max-w-xs bg-[#06C755] hover:bg-[#05b34c] text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-green-200 active:scale-95 transition-all flex items-center justify-center gap-3 mb-4">
+              <svg viewBox="0 0 24 24" className="w-6 h-6 fill-current" xmlns="http://www.w3.org/2000/svg"><path d="M24 10.304c0-5.369-5.383-9.738-12-9.738-6.616 0-12 4.369-12 9.738 0 4.814 4.269 8.846 10.036 9.608.391.084.922.258 1.057.592.122.302.079.771.038 1.085-.052.42-.258 1.545-.316 1.884-.092.518-.466 2.308 2.029 1.258 2.493-1.047 11.157-6.568 11.157-14.394v-.033zM7.94 13.123h-2.18c-.443 0-.805-.362-.805-.805V8.196c0-.442.362-.804.805-.804.444 0 .805.362.805.804v3.317h1.375c.443 0 .805.362.805.805s-.362.805-.805.805zm3.766-.805c0 .443-.362.805-.805.805-.443 0-.804-.362-.804-.805V8.196c0-.442.361-.804.804-.804.443 0 .805.362.805.804v4.122zm3.321-4.041c0 .408-.314.757-.723.801l-1.921.213v3.028c0 .443-.362.805-.805.805s-.804-.362-.804-.805V8.196c0-.442.361-.804.804-.804h2.726c.443 0 .805.362.805.804 0 .444-.362.805-.805.805h-1.921l1.921-.213c.408.044.723.393.723.801zm4.843 4.041c0 .443-.362.805-.804.805h-2.727c-.443 0-.805-.362-.805-.805V8.196c0-.442.362-.804.805-.804h2.727c.442 0 .804.362.804.804s-.362.805-.804.805h-1.921v.794h1.921c.442 0 .804.362.804.804s-.362.805-.804.805h-1.921v.913h1.921c.442 0 .804.362.804.805z"/></svg>
+              使用 LINE 帳號登入
+            </button>
+            <button onClick={handleTestModeEnter} className="text-sm text-pink-600 font-bold underline decoration-pink-300 underline-offset-4">進入測試模式 (免登入)</button>
+          </div>
+        );
+      }
+
+      const isAdmin = myFullProfile.role === 'ADMIN' || myFullProfile.role === 'SUPER_ADMIN';
+
+      return (
+        <div className="min-h-screen pb-20 md:pb-0 md:pl-20 relative">
+          <header className="sticky top-0 z-40 bg-white/70 backdrop-blur-md shadow-sm px-4 py-3 flex justify-between items-center relative">
+            <h1 className="text-lg font-bold bg-gradient-to-r from-pink-500 to-purple-500 bg-clip-text text-transparent">YogaSubstitute</h1>
+            <div className="flex items-center gap-2">
+              {isTestMode && (
+                <select className="text-xs bg-pink-100 text-pink-800 border-none rounded-full px-2 py-1 font-medium outline-none max-w-[100px] truncate"
+                  value={currentUser?.id} onChange={(e) => { const u = MOCK_USERS.find(user => user.id === e.target.value); if(u) switchTestUser(u); navigateTo('BOARD'); }}>
+                  {MOCK_USERS.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
+                </select>
+              )}
+              
+              {!isTestMode && (
+                <span className="text-sm font-bold text-gray-700 bg-white shadow-sm px-3 py-1.5 rounded-full border border-gray-100 flex items-center gap-2 max-w-[150px]">
+                   <img src={myFullProfile.avatar} className="w-5 h-5 rounded-full object-cover"/> <span className="truncate">{myFullProfile.name}</span>
+                </span>
+              )}
+
+              <div className="relative">
+                <button onClick={() => setShowNotifModal(!showNotifModal)} className={`relative text-gray-500 hover:text-pink-500 transition-colors p-1.5 flex items-center justify-center ${unreadCount > 0 ? 'text-pink-500 animate-swing' : ''}`}>
+                  <Bell size={24} />
+                  {unreadCount > 0 && <span className="absolute top-0 right-0 bg-red-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold border border-white">{unreadCount > 9 ? '9+' : unreadCount}</span>}
+                </button>
+                {showNotifModal && <NotificationPanel notifications={myNotifs} onClose={() => setShowNotifModal(false)} onViewDetail={(id) => navigateTo('DETAIL', id)} getDocRef={getDocRef} />}
+              </div>
+
+              <button onClick={handleLogout} className="text-gray-400 hover:text-red-500 p-1 ml-1"><LogOut size={20}/></button>
+            </div>
+          </header>
+
+          <main className="max-w-2xl mx-auto p-4">
+            {currentView === 'BOARD' && <BoardView classes={classes} users={computedUsers} applications={applications} onViewDetail={(id) => navigateTo('DETAIL', id)} currentUser={myFullProfile} />}
+            {currentView === 'CREATE' && (
+              <CreateRequestView currentUser={myFullProfile} users={computedUsers} createNotification={createNotification} onPublish={(batchClasses) => { 
+                if (!window.fsMethods.writeBatch) { showToast("系統錯誤: writeBatch 未就緒", "error"); return; }
+                const batch = window.fsMethods.writeBatch(window.fsDb);
+                batchClasses.forEach(cls => {
+                   const docRef = getDocRef('classes', cls.id);
+                   batch.set(docRef, cls);
+                });
+                batch.commit().then(() => {
+                   showToast(`成功發佈 ${batchClasses.length} 堂代課！`);
+                   const regionStr = batchClasses[0].region;
+                   if (regionStr) {
+                     computedUsers.forEach(u => {
+                       if (u.id !== myFullProfile.id && u.notification_prefs?.enabled) {
+                         if (u.notification_prefs.regions.includes(regionStr) || u.notification_prefs.regions.includes("全部區域")) {
+                           createNotification(u.id, `📍 您關注的區域 (${regionStr}) 有新代課：${batchClasses[0].course_name}`, batchClasses[0].id);
+                         }
+                       }
+                     });
+                   }
+                   navigateTo('BOARD');
+                }).catch(err => { console.error(err); showToast("發佈失敗", "error"); });
+              }} />
+            )}
+            {currentView === 'PROFILE' && (
+              <ProfileView currentUser={myFullProfile} classes={classes} applications={applications} reviews={reviews} users={computedUsers} onViewDetail={(id) => navigateTo('DETAIL', id)} onEditProfile={() => navigateTo('EDIT_PROFILE')} />
+            )}
+            {currentView === 'EDIT_PROFILE' && (
+              <EditProfileView currentUser={myFullProfile} onSave={(updatedUser) => { window.fsMethods.updateDoc(getDocRef('users', updatedUser.id), updatedUser); showToast("資料已儲存！"); navigateTo('PROFILE'); }} onCancel={() => navigateTo('PROFILE')} />
+            )}
+            {currentView === 'DETAIL' && (
+              <ClassDetailView classId={selectedClassId} classes={classes} applications={applications} messages={messages} reviews={reviews} users={computedUsers} currentUser={myFullProfile} onBack={() => navigateTo('BOARD')} onViewDetail={(id) => navigateTo('DETAIL', id)} showToast={showToast} showConfirm={showConfirm} getDocRef={getDocRef} createNotification={createNotification} />
+            )}
+            {currentView === 'ADMIN' && isAdmin && (
+              <AdminDashboardView classes={classes} users={computedUsers} reviews={reviews} applications={applications} getDocRef={getDocRef} showToast={showToast} showConfirm={showConfirm} />
+            )}
+          </main>
+
+          {}
+          {toast && (
+            <div className="fixed top-16 left-0 right-0 z-50 flex justify-center pointer-events-none px-4 animate-in slide-in-from-top-4 fade-in duration-300">
+              <div className={`flex items-center gap-2 px-5 py-3 rounded-full shadow-xl border w-auto max-w-full ${toast.type === 'success' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
+                <div className="shrink-0">{toast.type === 'success' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}</div>
+                <span className="font-bold text-sm break-words">{toast.msg}</span>
+              </div>
+            </div>
+          )}
+          {confirmDialog && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in">
+              <div className="bg-white rounded-3xl p-6 w-full max-w-xs shadow-xl animate-in zoom-in-95 text-center">
+                <div className="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4"><AlertCircle size={32} /></div>
+                <h3 className="text-lg font-bold text-gray-800 mb-2">確認操作</h3><p className="text-sm text-gray-600 mb-6">{confirmDialog.msg}</p>
+                <div className="flex gap-3">
+                  <button onClick={() => setConfirmDialog(null)} className="flex-1 py-3 text-gray-600 font-bold rounded-xl bg-gray-100 active:scale-95 transition-transform">取消</button>
+                  <button onClick={() => { confirmDialog.onConfirm(); setConfirmDialog(null); }} className="flex-1 py-3 text-white font-bold rounded-xl bg-red-500 active:scale-95 transition-transform">確定執行</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <nav className="fixed bottom-0 w-full md:w-20 md:h-screen md:top-0 md:left-0 bg-white border-t md:border-r md:border-t-0 border-pink-100 shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.1)] z-30">
+            <div className="flex md:flex-col justify-around md:justify-start md:pt-20 items-center h-16 md:h-full px-2">
+              <NavItem icon={<Home />} label="大廳" active={currentView === 'BOARD' || currentView === 'DETAIL'} onClick={() => navigateTo('BOARD')} />
+              <NavItem icon={<PlusCircle />} label="發佈" active={currentView === 'CREATE'} onClick={() => navigateTo('CREATE')} />
+              <NavItem icon={<User />} label="我的" active={currentView === 'PROFILE' || currentView === 'EDIT_PROFILE'} onClick={() => navigateTo('PROFILE')} />
+              {isAdmin && <NavItem icon={<Shield />} label="後台" active={currentView === 'ADMIN'} onClick={() => navigateTo('ADMIN')} />}
+            </div>
+          </nav>
+        </div>
+      );
+    }
+
+    function NavItem({ icon, label, active, onClick }) {
+      return (
+        <button onClick={onClick} className={`flex flex-col items-center justify-center w-16 h-full md:h-20 md:w-full transition-colors ${active ? 'text-pink-600' : 'text-gray-400 hover:text-pink-400'}`}>
+          <div className={`${active ? 'bg-pink-100' : ''} p-1.5 rounded-full transition-all`}>{React.cloneElement(icon, { size: active ? 24 : 22 })}</div>
+          <span className="text-[10px] mt-1 font-medium">{label}</span>
+        </button>
+      );
+    }
+
+    function NotificationPanel({ notifications, onClose, onViewDetail, getDocRef }) {
+      useEffect(() => {
+        notifications.filter(n => !n.read).forEach(n => {
+          if(window.fsMethods) window.fsMethods.updateDoc(getDocRef('notifications', n.id), { read: true });
+        });
+      }, [notifications]);
+
+      return (
+        <>
+          <div className="fixed inset-0 z-40 sm:hidden cursor-default bg-black/5" onClick={(e) => { e.stopPropagation(); onClose(); }}></div>
+          <div className="fixed top-16 right-2 left-2 sm:absolute sm:left-auto sm:top-12 sm:-right-2 sm:w-80 bg-white rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.15)] border border-pink-100 overflow-hidden z-50 animate-in zoom-in-95 sm:origin-top-right origin-top">
+            <div className="p-3 border-b border-gray-50 flex justify-between items-center bg-pink-50/50">
+              <h3 className="font-bold text-gray-700 text-sm">通知紀錄 ({notifications.length})</h3>
+              <button onClick={(e) => { e.stopPropagation(); onClose(); }} className="text-gray-400 hover:text-gray-600"><XCircle size={18}/></button>
+            </div>
+            <div className="max-h-[60vh] sm:max-h-80 overflow-y-auto p-2 space-y-1">
+              {notifications.length === 0 && <div className="text-center p-4 text-gray-400 text-sm">無新通知</div>}
+              {notifications.map(n => (
+                <div key={n.id} onClick={() => { if(n.class_id) { onViewDetail(n.class_id); onClose(); } }} className="cursor-pointer hover:bg-gray-50 p-3 rounded-xl transition-colors border-b border-gray-50 last:border-0">
+                  <div className={`text-sm ${!n.read ? 'font-bold text-gray-900' : 'text-gray-700'}`}>{n.message}</div>
+                  <div className="text-[10px] text-gray-400 mt-1">{new Date(n.created_at).toLocaleString()}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      );
+    }
+
+    function BoardView({ classes, users, applications, onViewDetail, currentUser }) {
+      const [searchTerm, setSearchTerm] = useState('');
+      const [filter, setFilter] = useState('ALL');
+      
+      let activeClasses = classes.filter(c => c.status === 'OPEN').filter(c => {
+          // Hide expired classes for non-requesters
+          const isPast = new Date(c.class_date) < new Date(getTodayStr());
+          if (isPast && c.requester_id !== currentUser.id) return false;
+          return true;
+      }).filter(c => 
+        c.course_name.includes(searchTerm) || 
+        c.location.includes(searchTerm) || 
+        (c.region && c.region.includes(searchTerm))
+      );
+      
+      if (filter === 'URGENT') activeClasses = activeClasses.filter(c => isUrgent(c.class_date, c.start_time));
+      else if (filter === 'HIGH_PAY') activeClasses = activeClasses.filter(c => c.fee >= 1000);
+      
+      activeClasses.sort((a, b) => new Date(a.class_date) - new Date(b.class_date));
+
+      return (
+        <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4">
+          <div className="bg-white p-3 rounded-2xl shadow-sm border border-pink-50 sticky top-16 z-20 space-y-3">
+            <input type="text" placeholder="搜尋課程、地區或地點..." className="w-full bg-gray-50 px-4 py-2 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-300 text-sm" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+              <button onClick={() => setFilter('ALL')} className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-colors ${filter === 'ALL' ? 'bg-gray-800 text-white' : 'bg-gray-100 text-gray-500'}`}>全部案件</button>
+              <button onClick={() => setFilter('URGENT')} className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 transition-colors ${filter === 'URGENT' ? 'bg-red-500 text-white' : 'bg-red-50 text-red-500'}`}><Flame size={14}/> 急件優先</button>
+              <button onClick={() => setFilter('HIGH_PAY')} className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 transition-colors ${filter === 'HIGH_PAY' ? 'bg-yellow-500 text-white' : 'bg-yellow-50 text-yellow-600'}`}><TrendingUp size={14}/> 高時薪</button>
+            </div>
+          </div>
+          <div className="space-y-4">
+            {activeClasses.length === 0 ? <div className="text-center py-10 text-gray-400">目前沒有符合的代課需求</div> : 
+              activeClasses.map(cls => {
+                const requester = users.find(u => u.id === cls.requester_id);
+                const hasApplied = applications.some(a => a.class_id === cls.id && a.applicant_id === currentUser.id && a.status !== 'CANCELLED');
+                const label = getStatusLabel(cls, applications);
+
+                return (
+                  <div key={cls.id} onClick={() => onViewDetail(cls.id)} className="bg-white rounded-3xl p-5 shadow-sm hover:shadow-md transition-shadow border border-pink-50 relative overflow-hidden cursor-pointer group">
+                    <div className="absolute top-0 right-0 flex">
+                      {cls.requester_id === currentUser.id && <div className="bg-pink-100 text-pink-700 text-[10px] px-3 py-1.5 rounded-bl-xl font-bold shadow-sm">我的發佈</div>}
+                      {!cls.requester_id && hasApplied && <div className="bg-blue-500 text-white text-[10px] px-3 py-1.5 font-bold rounded-bl-xl shadow-sm">已應徵</div>}
+                      {cls.batch_group_id && <div className="bg-indigo-500 text-white text-[10px] px-3 py-1.5 font-bold flex items-center gap-1 rounded-bl-xl shadow-sm ml-0.5"><Layers size={10}/> 系列時段</div>}
+                      {isUrgent(cls.class_date, cls.start_time) && <div className="bg-red-500 text-white text-[10px] px-3 py-1.5 font-bold flex items-center gap-1 rounded-bl-xl shadow-sm ml-0.5"><Flame size={12}/> 急件</div>}
+                    </div>
+                    <div className="flex items-center gap-3 mb-4 mt-2">
+                      <img src={requester?.avatar || 'https://placehold.co/150'} alt="avatar" className="w-10 h-10 rounded-full border-2 border-pink-100 object-cover" />
+                      <div>
+                        <h3 className="font-bold text-gray-800 text-lg">{cls.course_name}</h3>
+                        <p className="text-xs text-gray-500">{requester?.name || '未知使用者'} 徵求代課</p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-y-2 text-sm text-gray-600 mb-4 bg-gray-50 p-3 rounded-xl">
+                      <div className="flex items-center gap-1.5"><Calendar size={16} className="text-pink-400" /> <span className="font-medium text-gray-800">{cls.class_date} {getDayOfWeekStr(cls.class_date)}</span></div>
+                      <div className="flex items-center gap-1.5"><Clock size={16} className="text-purple-400" /> <span className="font-medium text-gray-800">{cls.start_time}-{cls.end_time}</span></div>
+                      <div className="flex items-center gap-1.5 col-span-2 text-rose-500 font-medium truncate mt-1"><MapPin size={16} /> {cls.region ? `${cls.region} - ${cls.location}` : cls.location}</div>
+                    </div>
+                    
+                    {cls.note && (
+                      <div className="mb-4 text-xs text-orange-600 bg-orange-50 px-3 py-2 rounded-lg border border-orange-100 truncate">
+                        <span className="font-bold">備註：</span>{cls.note}
+                      </div>
+                    )}
+
+                    <div className="flex justify-between items-center pt-2">
+                      <div className="flex flex-col items-start gap-1.5">
+                        <span className="text-xl font-bold text-gray-800">NT$ {cls.fee} <span className="text-xs font-normal text-gray-400">/堂</span></span>
+                        <span className={`text-xs ${label.style} px-3 py-1 rounded-lg inline-block text-center shadow-sm font-bold tracking-wide`}>{label.text}</span>
+                      </div>
+                      <button className="bg-gradient-to-r from-pink-400 to-purple-400 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-md shadow-pink-200 group-hover:scale-105 transition-transform">查看詳情</button>
+                    </div>
+                  </div>
+                )
+              })
+            }
+          </div>
+        </div>
+      );
+    }
+
+    function CreateRequestView({ onPublish, currentUser }) {
+      const cities = Object.keys(TAIWAN_REGIONS);
+      const [selectedCity, setSelectedCity] = useState("台北市");
+      const [selectedDistrict, setSelectedDistrict] = useState(TAIWAN_REGIONS["台北市"][0]);
+      
+      const [commonData, setCommonData] = useState({ course_name: '', location: '', fee: 800, note: '' });
+      const [timeSlots, setTimeSlots] = useState([{ id: Date.now(), class_date: '', start_time: '18:00', end_time: '19:00' }]);
+      const [isSubmitting, setIsSubmitting] = useState(false);
+      
+      useEffect(() => {
+        setSelectedDistrict(TAIWAN_REGIONS[selectedCity][0]);
+      }, [selectedCity]);
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        for(let slot of timeSlots) {
+           if(!slot.class_date || !slot.start_time || !slot.end_time) return;
+        }
+
+        setIsSubmitting(true);
+        const batchGroupId = timeSlots.length > 1 ? 'bg' + Date.now() + Math.random().toString(36).substring(7) : null;
+        const regionStr = `${selectedCity}${selectedDistrict}`;
+        
+        const newClasses = timeSlots.map((slot, index) => {
+           return {
+             id: 'c' + Date.now() + index,
+             requester_id: currentUser.id,
+             ...commonData,
+             region: regionStr,
+             class_date: slot.class_date,
+             start_time: slot.start_time,
+             end_time: slot.end_time,
+             status: 'OPEN',
+             payment_status: 'UNPAID',
+             created_at: Date.now(),
+             batch_group_id: batchGroupId
+           };
+        });
+
+        await onPublish(newClasses);
+        setIsSubmitting(false);
+      };
+
+      const updateSlot = (id, field, value) => {
+         setTimeSlots(timeSlots.map(s => s.id === id ? { ...s, [field]: value } : s));
+      };
+      const removeSlot = (id) => {
+         if (timeSlots.length > 1) setTimeSlots(timeSlots.filter(s => s.id !== id));
+      };
+
+      return (
+        <div className="animate-in fade-in pb-10">
+          <h2 className="text-2xl font-bold mb-6 text-gray-800 ml-2">發佈代課需求</h2>
+          <form onSubmit={handleSubmit} className="bg-white rounded-3xl p-6 shadow-sm border border-pink-50 space-y-6">
+            <div className="space-y-5 border-b border-gray-100 pb-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">課程名稱</label>
+                <input required type="text" className="w-full bg-gray-50 border border-gray-100 px-4 py-3 rounded-xl focus:ring-2 focus:ring-pink-300 outline-none" value={commonData.course_name} onChange={e => setCommonData({...commonData, course_name: e.target.value})} placeholder="例如: 空中環" />
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {COURSE_TAGS.map(tag => <button type="button" key={tag} onClick={() => setCommonData({...commonData, course_name: tag})} className="text-[10px] px-3 py-1 bg-pink-50 text-pink-600 rounded-full hover:bg-pink-100 font-medium transition-colors border border-pink-100">{tag}</button>)}
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">縣市</label>
+                  <select className="w-full bg-gray-50 border border-gray-100 px-3 py-3 rounded-xl focus:ring-2 focus:ring-pink-300 outline-none" value={selectedCity} onChange={e => setSelectedCity(e.target.value)}>
+                    {cities.map(city => <option key={city} value={city}>{city}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">行政區</label>
+                  <select className="w-full bg-gray-50 border border-gray-100 px-3 py-3 rounded-xl focus:ring-2 focus:ring-pink-300 outline-none" value={selectedDistrict} onChange={e => setSelectedDistrict(e.target.value)}>
+                    {TAIWAN_REGIONS[selectedCity].map(dist => <option key={dist} value={dist}>{dist}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">上課地點/教室名稱</label>
+                <input required type="text" className="w-full bg-gray-50 border border-gray-100 px-4 py-3 rounded-xl focus:ring-2 focus:ring-pink-300 outline-none" value={commonData.location} onChange={e => setCommonData({...commonData, location: e.target.value})} placeholder="例如: DW Yoga 忠孝館" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">單堂代課費用 (NT$)</label>
+                <input required type="number" min="0" step="100" className="w-full bg-gray-50 border border-gray-100 px-4 py-3 rounded-xl focus:ring-2 focus:ring-pink-300 outline-none" value={commonData.fee} onChange={e => setCommonData({...commonData, fee: e.target.value === '' ? '' : Number(e.target.value)})} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">備註事項 (選填)</label>
+                <textarea className="w-full bg-gray-50 border border-gray-100 px-4 py-3 rounded-xl focus:ring-2 focus:ring-pink-300 outline-none h-20 resize-none text-sm" value={commonData.note} onChange={e => setCommonData({...commonData, note: e.target.value})} placeholder="例如: 需提早15分鐘到班、學生程度為初學..." />
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div className="flex justify-between items-center">
+                <h3 className="font-bold text-gray-500 text-sm">時段設定 (可多筆批次發佈)</h3>
+                <button type="button" onClick={() => setTimeSlots([...timeSlots, {id: Date.now(), class_date: '', start_time: '18:00', end_time: '19:00'}])} className="text-pink-600 font-bold text-sm bg-pink-50 px-3 py-1.5 rounded-full flex items-center gap-1 hover:bg-pink-100 transition-colors"><PlusCircle size={16}/> 新增時段</button>
+              </div>
+              
+              {timeSlots.map((slot, idx) => (
+                <div key={slot.id} className="grid grid-cols-2 gap-3 bg-gray-50/50 p-4 rounded-2xl relative border border-gray-100">
+                  {timeSlots.length > 1 && <button type="button" onClick={() => removeSlot(slot.id)} className="absolute -top-2 -right-2 bg-white text-gray-400 hover:text-red-500 p-1.5 rounded-full shadow-sm border border-gray-100"><XCircle size={18}/></button>}
+                  <div className="col-span-2">
+                    <label className="block text-xs font-medium text-gray-500 mb-1">日期 {idx + 1}</label>
+                    <input required type="date" min={getTodayStr()} className="w-full bg-white border border-gray-200 px-3 py-2 rounded-lg outline-none focus:border-pink-300 text-sm font-medium" value={slot.class_date} onChange={e => updateSlot(slot.id, 'class_date', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-500 mb-1">開始時間</label>
+                    <input required type="time" className="w-full bg-white border border-gray-200 px-3 py-2 rounded-lg outline-none focus:border-pink-300 text-sm font-medium" value={slot.start_time} onChange={e => updateSlot(slot.id, 'start_time', e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gray-500 mb-1">結束時間</label>
+                    <input required type="time" className="w-full bg-white border border-gray-200 px-3 py-2 rounded-lg outline-none focus:border-pink-300 text-sm font-medium" value={slot.end_time} onChange={e => updateSlot(slot.id, 'end_time', e.target.value)} />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button type="submit" disabled={isSubmitting || timeSlots.length===0} className="w-full bg-gradient-to-r from-pink-400 to-purple-500 text-white font-bold text-lg py-3.5 rounded-xl shadow-lg active:scale-95 transition-transform disabled:opacity-50 mt-4">確認發佈 ({timeSlots.length}堂)</button>
+          </form>
+        </div>
+      );
+    }
+
+    function EditProfileView({ currentUser, onSave, onCancel }) {
+      const cities = Object.keys(TAIWAN_REGIONS);
+      const [selectedCity, setSelectedCity] = useState("台北市");
+      const [selectedDistrict, setSelectedDistrict] = useState(TAIWAN_REGIONS["台北市"][0]);
+      
+      const [formData, setFormData] = useState({ 
+        name: currentUser.name, avatar: currentUser.avatar, bio: currentUser.bio, 
+        skills: currentUser.skills.join(', '), certificates: (currentUser.certificates || []).join(', '), 
+        bank_account: currentUser.bank_account || '',
+        notifEnabled: currentUser.notification_prefs?.enabled ?? true,
+        notifRegions: currentUser.notification_prefs?.regions || []
+      });
+      const [isSubmitting, setIsSubmitting] = useState(false);
+      
+      useEffect(() => {
+        setSelectedDistrict(TAIWAN_REGIONS[selectedCity][0]);
+      }, [selectedCity]);
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        setIsSubmitting(true);
+        try { 
+          await onSave({ 
+             ...currentUser, 
+             name: formData.name, avatar: formData.avatar, bio: formData.bio, 
+             skills: formData.skills.split(',').map(s => s.trim()).filter(s => s), 
+             certificates: formData.certificates.split(',').map(s => s.trim()).filter(s => s), 
+             bank_account: formData.bank_account,
+             notification_prefs: {
+               enabled: formData.notifEnabled,
+               regions: formData.notifRegions
+             }
+          }); 
+        } catch (err) { console.error(err) }
+        setIsSubmitting(false);
+      };
+
+      const addRegion = () => {
+        const regionStr = `${selectedCity}${selectedDistrict}`;
+        if (!formData.notifRegions.includes(regionStr)) {
+           setFormData({...formData, notifRegions: [...formData.notifRegions, regionStr]});
+        }
+      };
+
+      const removeRegion = (regionStr) => {
+        setFormData({...formData, notifRegions: formData.notifRegions.filter(r => r !== regionStr)});
+      };
+
+      return (
+        <div className="animate-in slide-in-from-right-8 pb-10">
+          <button onClick={onCancel} className="flex items-center gap-1 text-gray-500 mb-4 hover:text-pink-600"> <ChevronLeft size={20} /> 返回 </button>
+          <h2 className="text-2xl font-bold mb-6 text-gray-800 ml-2">個人與系統設定</h2>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            
+            <div className="bg-white rounded-3xl p-6 shadow-sm border border-pink-50 space-y-5">
+              <h3 className="font-bold text-gray-700 border-b border-gray-100 pb-2 mb-4">基本資料</h3>
+              <div className="flex flex-col items-center justify-center mb-4">
+                <div className="relative">
+                  <img src={formData.avatar} alt="預覽" className="w-24 h-24 rounded-full border-4 border-pink-100 object-cover shadow-sm mb-2" />
+                  <div className="absolute bottom-2 right-0 bg-white rounded-full p-1.5 shadow-sm border border-gray-100"><CheckCircle2 size={16} className="text-[#06C755]"/></div>
+                </div>
+                <span className="text-xs text-gray-400 font-medium">頭像已同步</span>
+              </div>
+              <div><label className="block text-sm font-medium mb-1">姓名 / 暱稱</label><input required type="text" className="w-full bg-gray-50 border px-4 py-3 rounded-xl outline-none focus:ring-2 focus:ring-pink-300" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} /></div>
+              <div><label className="block text-sm font-medium mb-1">專長標籤 (逗號分隔)</label><input type="text" className="w-full bg-gray-50 border px-4 py-3 rounded-xl outline-none focus:ring-2 focus:ring-pink-300" value={formData.skills} onChange={e => setFormData({...formData, skills: e.target.value})} /></div>
+              <div><label className="block text-sm font-medium mb-1">持有證照 (逗號分隔)</label><input type="text" className="w-full bg-gray-50 border px-4 py-3 rounded-xl outline-none focus:ring-2 focus:ring-pink-300" value={formData.certificates} onChange={e => setFormData({...formData, certificates: e.target.value})} placeholder="例如: RYT200, 墊上皮拉提斯" /></div>
+              <div><label className="block text-sm font-medium mb-1">收款銀行帳號</label><input type="text" className="w-full bg-gray-50 border px-4 py-3 rounded-xl outline-none focus:ring-2 focus:ring-pink-300" value={formData.bank_account} onChange={e => setFormData({...formData, bank_account: e.target.value})} /></div>
+              <div><label className="block text-sm font-medium mb-1">教學經歷與簡介</label><textarea required className="w-full bg-gray-50 border px-4 py-3 rounded-xl h-32 outline-none focus:ring-2 focus:ring-pink-300" value={formData.bio} onChange={e => setFormData({...formData, bio: e.target.value})} /></div>
+            </div>
+
+            <div className="bg-gradient-to-br from-indigo-50 to-blue-50 rounded-3xl p-6 shadow-sm border border-blue-100 space-y-4">
+              <h3 className="font-bold text-indigo-900 border-b border-blue-200 pb-2 flex items-center gap-2"><Bell size={18}/> 代課推播接收設定</h3>
+              <label className="flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm cursor-pointer">
+                <div>
+                  <div className="font-bold text-gray-800">開啟即時推播通知</div>
+                  <div className="text-xs text-gray-500 mt-0.5">有符合區域的新案件時，將透過小鈴鐺通知您</div>
+                </div>
+                <div className={`relative w-12 h-6 rounded-full transition-colors ${formData.notifEnabled ? 'bg-green-500' : 'bg-gray-300'}`}>
+                   <input type="checkbox" className="sr-only" checked={formData.notifEnabled} onChange={(e) => setFormData({...formData, notifEnabled: e.target.checked})}/>
+                   <div className={`absolute top-1 bg-white w-4 h-4 rounded-full transition-transform ${formData.notifEnabled ? 'left-7' : 'left-1'}`}></div>
+                </div>
+              </label>
+
+              {formData.notifEnabled && (
+                <div className="bg-white p-4 rounded-2xl shadow-sm space-y-3">
+                   <label className="block text-sm font-bold text-gray-700">選擇想接收推播的區域</label>
+                   
+                   <div className="flex gap-2">
+                     <select className="flex-1 bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl text-sm outline-none" value={selectedCity} onChange={e => setSelectedCity(e.target.value)}>
+                       {cities.map(city => <option key={city} value={city}>{city}</option>)}
+                     </select>
+                     <select className="flex-1 bg-gray-50 border border-gray-200 px-3 py-2 rounded-xl text-sm outline-none" value={selectedDistrict} onChange={e => setSelectedDistrict(e.target.value)}>
+                       {TAIWAN_REGIONS[selectedCity].map(dist => <option key={dist} value={dist}>{dist}</option>)}
+                     </select>
+                     <button type="button" onClick={addRegion} className="bg-blue-500 text-white px-4 py-2 rounded-xl text-sm font-bold">加入</button>
+                   </div>
+                   
+                   <div className="mt-2 text-center border-b border-gray-100 pb-3">
+                      <span className="text-xs text-gray-400 block mb-2">或者</span>
+                      <button type="button" onClick={() => { if(!formData.notifRegions.includes("全部區域")) setFormData({...formData, notifRegions: ["全部區域"]}); }} className="text-xs font-bold bg-indigo-50 text-indigo-600 px-4 py-2 rounded-full border border-indigo-100 hover:bg-indigo-100 transition-colors">接收全部區域</button>
+                   </div>
+
+                   <div className="flex flex-wrap gap-2 mt-2 pt-2">
+                     {formData.notifRegions.length === 0 && <div className="text-xs text-gray-400 w-full text-center py-2">目前無選擇任何區域，不會收到推播</div>}
+                     {formData.notifRegions.map(region => (
+                        <div key={region} className="flex items-center gap-1 text-[10px] bg-blue-100 text-blue-700 px-3 py-1.5 rounded-full font-medium border border-blue-200">
+                          {region} 
+                          <button type="button" onClick={()=>removeRegion(region)} className="hover:text-red-500"><XCircle size={14}/></button>
+                        </div>
+                     ))}
+                   </div>
+                </div>
+              )}
+            </div>
+
+            <button type="submit" disabled={isSubmitting} className="w-full bg-gradient-to-r from-pink-400 to-purple-500 text-white font-bold text-lg py-3.5 rounded-xl shadow-lg active:scale-95 transition-transform disabled:opacity-50">儲存所有設定</button>
+          </form>
+        </div>
+      );
+    }
+
+    function ProfileView({ currentUser, classes, applications, reviews, users, onViewDetail, onEditProfile }) {
+      const myRequests = classes.filter(c => c.requester_id === currentUser.id);
+      
+      const myApplications = applications.filter(a => a.applicant_id === currentUser.id)
+        .map(a => ({ ...a, classInfo: classes.find(c => c.id === a.class_id) }))
+        .filter(a => a.classInfo); 
+      
+      const myReviews = reviews.filter(r => r.reviewee_id === currentUser.id);
+      const completedApps = myApplications.filter(a => a.status === 'ACCEPTED' && a.classInfo.payment_status === 'RECEIVED_BY_B');
+      const totalEarnings = completedApps.reduce((sum, a) => sum + a.classInfo.fee, 0);
+      
+      const validApps = myApplications.filter(a => a.status !== 'CANCELLED');
+      const acceptanceRate = validApps.length > 0 ? Math.round((myApplications.filter(a => a.status === 'ACCEPTED' || a.classInfo.status === 'COMPLETED').length / validApps.length) * 100) : 0;
+      
+      const [activeTab, setActiveTab] = useState('INFO');
+
+      return (
+        <div className="animate-in fade-in pb-10">
+          <div className="bg-white rounded-3xl p-6 shadow-sm border border-pink-50 mb-6 flex flex-col items-center text-center relative">
+            <button onClick={onEditProfile} className="absolute top-4 right-4 text-gray-400 hover:text-pink-500 p-2 rounded-full flex flex-col items-center"><Edit2 size={18} /><span className="text-[10px] mt-1 font-bold">設定</span></button>
+            <div className="relative mb-3">
+              <img src={currentUser.avatar} alt="avatar" className="w-24 h-24 rounded-full border-4 border-white shadow-md object-cover" />
+              <div className="absolute -bottom-2 right-0 bg-yellow-400 text-yellow-900 text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border-2 border-white"><Star size={10} fill="currentColor"/> {currentUser.avg_rating}</div>
+            </div>
+            <h2 className="text-xl font-bold text-gray-800 flex items-center gap-1">{currentUser.name} {currentUser.role === 'ADMIN' && <Shield size={16} className="text-indigo-500"/>}</h2>
+            <div className="text-xs text-gray-400 mt-1">來自 {currentUser.review_count} 則評價</div>
+            <div className="flex flex-wrap justify-center gap-2 mt-3">
+              {currentUser.skills.map(s => <span key={s} className="bg-pink-50 text-pink-600 text-xs px-2.5 py-1 rounded-full font-medium">#{s}</span>)}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 mb-6">
+            <div className="bg-gradient-to-br from-purple-500 to-indigo-600 rounded-3xl p-4 text-white shadow-md shadow-indigo-200 flex flex-col items-center relative overflow-hidden">
+              <Wallet size={40} className="absolute -right-2 -bottom-2 opacity-20" />
+              <div className="text-[10px] font-medium opacity-80 mb-1">累計收入</div>
+              <div className="text-xl font-bold">${totalEarnings.toLocaleString()}</div>
+            </div>
+            <div className="bg-gradient-to-br from-pink-400 to-rose-500 rounded-3xl p-4 text-white shadow-md shadow-pink-200 flex flex-col items-center relative overflow-hidden">
+              <Award size={40} className="absolute -right-2 -bottom-2 opacity-20" />
+              <div className="text-[10px] font-medium opacity-80 mb-1">完成代課</div>
+              <div className="text-xl font-bold">{completedApps.length} <span className="text-xs font-normal">堂</span></div>
+            </div>
+            <div className="bg-white rounded-3xl p-4 shadow-sm border border-pink-50 flex flex-col items-center">
+              <div className="text-[10px] font-medium text-gray-500 mb-1">應徵錄取率</div>
+              <div className="relative w-12 h-12 flex items-center justify-center">
+                <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                  <path className="text-gray-100" strokeWidth="4" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                  <path className="text-pink-500 drop-shadow-sm transition-all duration-1000" strokeWidth="4" strokeDasharray={`${acceptanceRate}, 100`} strokeLinecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                </svg>
+                <div className="absolute text-[10px] font-bold text-gray-700">{acceptanceRate}%</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex gap-2 mb-4 bg-gray-100/50 p-1 rounded-2xl overflow-x-auto no-scrollbar">
+            <button onClick={() => setActiveTab('INFO')} className={`shrink-0 flex-1 py-2 px-3 text-sm font-bold rounded-xl transition-colors ${activeTab === 'INFO' ? 'bg-white shadow-sm text-pink-600' : 'text-gray-500'}`}>履歷與評價</button>
+            <button onClick={() => setActiveTab('REQUESTS')} className={`shrink-0 flex-1 py-2 px-3 text-sm font-bold rounded-xl transition-colors ${activeTab === 'REQUESTS' ? 'bg-white shadow-sm text-pink-600' : 'text-gray-500'}`}>我發佈的</button>
+            <button onClick={() => setActiveTab('APPS')} className={`shrink-0 flex-1 py-2 px-3 text-sm font-bold rounded-xl transition-colors ${activeTab === 'APPS' ? 'bg-white shadow-sm text-pink-600' : 'text-gray-500'}`}>我代課/應徵的</button>
+          </div>
+
+          {activeTab === 'INFO' && (
+            <div className="space-y-4">
+              {currentUser.certificates && currentUser.certificates.length > 0 && (
+                <div className="bg-white rounded-3xl p-5 shadow-sm border border-pink-50">
+                  <h3 className="font-bold text-gray-800 mb-2">持有證照</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {currentUser.certificates.map(c => <span key={c} className="bg-indigo-50 text-indigo-600 text-xs px-2.5 py-1 rounded-full font-medium">{c}</span>)}
+                  </div>
+                </div>
+              )}
+              <div className="bg-white rounded-3xl p-5 shadow-sm border border-pink-50">
+                <h3 className="font-bold text-gray-800 mb-2">教學經歷</h3>
+                <p className="text-sm text-gray-600 whitespace-pre-wrap">{currentUser.bio}</p>
+              </div>
+              <h3 className="font-bold text-gray-800 ml-2 mt-6">歷史評價 ({myReviews.length})</h3>
+              {myReviews.length === 0 ? <div className="text-center py-6 text-gray-400 text-sm border-2 border-dashed border-gray-100 rounded-2xl">尚未收到評價</div> : 
+                <div className="flex overflow-x-auto snap-x gap-4 pb-4 no-scrollbar">
+                  {myReviews.map(r => {
+                    const reviewer = users.find(u => u.id === r.reviewer_id);
+                    return (
+                      <div key={r.id} className="snap-center shrink-0 w-64 bg-white rounded-3xl p-5 shadow-sm border border-pink-50">
+                        <div className="flex items-center gap-2 mb-3 border-b border-gray-50 pb-2">
+                          <img src={reviewer?.avatar} alt="reviewer" className="w-6 h-6 rounded-full" />
+                          <span className="text-xs font-bold text-gray-700">{reviewer?.name || '未知'}</span>
+                        </div>
+                        <div className="flex text-yellow-400 mb-2">{[...Array(5)].map((_, i) => <Star key={i} size={14} fill={i < r.rating ? 'currentColor' : 'none'} className={i >= r.rating ? 'text-gray-200' : ''}/>)}</div>
+                        <p className="text-sm text-gray-600 mb-3">"{r.comment}"</p>
+                        <div className="flex gap-1 flex-wrap">{r.tags.map(t => <span key={t} className="text-[10px] bg-purple-50 text-purple-600 px-2 py-0.5 rounded-full">{t}</span>)}</div>
+                      </div>
+                    )
+                  })}
+                </div>
+              }
+            </div>
+          )}
+
+          {activeTab === 'REQUESTS' && (
+            <div className="space-y-3">
+              {myRequests.length === 0 ? <div className="text-center py-10 text-gray-400">無發佈紀錄</div> : 
+                myRequests.sort((a,b)=>new Date(b.class_date)-new Date(a.class_date)).map(c => {
+                  const label = getStatusLabel(c, applications);
+                  return (
+                    <div key={c.id} className="bg-white rounded-2xl p-4 shadow-sm border flex justify-between items-center cursor-pointer relative" onClick={() => onViewDetail(c.id)}>
+                      {isUrgent(c.class_date, c.start_time) && c.status === 'OPEN' && <div className="absolute left-0 top-0 bottom-0 w-1 bg-red-400 rounded-l-2xl"></div>}
+                      <div className={isUrgent(c.class_date, c.start_time) && c.status === 'OPEN' ? "pl-2" : ""}>
+                        <div className="font-bold text-gray-800 flex items-center gap-2 text-lg">{c.course_name}{isUrgent(c.class_date, c.start_time) && c.status === 'OPEN' && <Flame size={14} className="text-red-500"/>}</div>
+                        <div className="text-sm text-gray-500 mt-1">{c.class_date} {getDayOfWeekStr(c.class_date)} {c.start_time}</div>
+                      </div>
+                      <div className={`text-xs font-bold px-3 py-1 shadow-sm rounded-lg ${label.style}`}>{label.text}</div>
+                    </div>
+                  )
+                })
+              }
+            </div>
+          )}
+
+          {activeTab === 'APPS' && (
+            <div className="space-y-3">
+              {myApplications.filter(a => a.status !== 'CANCELLED' && a.status !== 'REJECTED').length === 0 ? <div className="text-center py-10 text-gray-400">目前沒有進行中的應徵</div> : 
+                myApplications.filter(a => a.status !== 'CANCELLED' && a.status !== 'REJECTED').sort((a,b)=>new Date(b.classInfo.class_date)-new Date(a.classInfo.class_date)).map(a => {
+                  const reqUser = users.find(u => u.id === a.classInfo.requester_id);
+                  return (
+                    <div key={a.id} className={`bg-white rounded-2xl p-4 shadow-sm border flex justify-between items-center cursor-pointer`} onClick={() => onViewDetail(a.class_id)}>
+                      <div>
+                        <div className="font-bold text-gray-800 text-lg">{a.classInfo.course_name}</div>
+                        <div className="text-sm text-gray-500 mt-1">{a.classInfo.class_date} {getDayOfWeekStr(a.classInfo.class_date)} • {reqUser?.name || '未知'} 發佈</div>
+                      </div>
+                      <div className={`text-xs font-bold px-3 py-1 shadow-sm rounded-lg ${a.status === 'ACCEPTED' ? 'bg-green-100 text-green-700 border border-green-200' : a.status === 'WAITLISTED' ? 'bg-yellow-100 text-yellow-700 border border-yellow-200' : 'bg-blue-50 text-blue-600 border border-blue-100'}`}>
+                        {a.status === 'ACCEPTED' ? '正取代課' : a.status === 'WAITLISTED' ? `候補 ${a.waitlist_order || ''}` : '審核中'}
+                      </div>
+                    </div>
+                  )
+                })
+              }
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function ClassDetailView({ classId, classes, applications, messages, reviews, users, currentUser, onBack, onViewDetail, showToast, showConfirm, getDocRef, createNotification }) {
+      const targetClass = classes.find(c => c.id === classId);
+      
+      const [selectedResumeUser, setSelectedResumeUser] = useState(null);
+      const [showReviewForm, setShowReviewForm] = useState(false);
+      const [reviewTarget, setReviewTarget] = useState(null); 
+      const [reviewData, setReviewData] = useState({ rating: 5, comment: '', tags: [] });
+      const [chatInput, setChatInput] = useState('');
+      const [selectedApplySlots, setSelectedApplySlots] = useState([]);
+      const [isEditingClass, setIsEditingClass] = useState(false);
+      const [editClassData, setEditClassData] = useState(null);
+
+      if (!targetClass) return <div className="text-center py-10 text-gray-500">找不到該課程資料，可能已被刪除。</div>;
+      
+      const batchClasses = targetClass.batch_group_id 
+        ? classes.filter(c => c.batch_group_id === targetClass.batch_group_id).sort((a,b) => new Date(a.class_date) - new Date(b.class_date))
+        : [targetClass];
+      
+      const requester = users.find(u => u.id === targetClass.requester_id);
+      const isRequester = currentUser.id === targetClass.requester_id;
+      const batchApps = applications.filter(a => batchClasses.some(bc => bc.id === a.class_id));
+
+      const toggleSlotSelection = (clsId) => {
+         if (selectedApplySlots.includes(clsId)) setSelectedApplySlots(selectedApplySlots.filter(id => id !== clsId));
+         else setSelectedApplySlots([...selectedApplySlots, clsId]);
+      };
+
+      const handleSingleApply = async (cId) => {
+        if (!window.fsMethods) return;
+        const newAppId = 'a' + Date.now() + Math.random().toString(36).substring(7);
+        await window.fsMethods.setDoc(getDocRef('applications', newAppId), { id: newAppId, class_id: cId, applicant_id: currentUser.id, status: 'PENDING', waitlist_order: null });
+        showToast(`已成功應徵代課！`);
+        createNotification(requester.id, `${currentUser.name} 應徵了您的代課任務`, targetClass.id);
+      };
+
+      const handleBatchApply = async () => {
+        if (selectedApplySlots.length === 0) { showToast("請勾選欲應徵的時段", "error"); return; }
+        if (!window.fsMethods.writeBatch) return;
+
+        const batch = window.fsMethods.writeBatch(window.fsDb);
+        selectedApplySlots.forEach(cId => {
+           const newAppId = 'a' + Date.now() + Math.random().toString(36).substring(7);
+           const docRef = getDocRef('applications', newAppId);
+           batch.set(docRef, { id: newAppId, class_id: cId, applicant_id: currentUser.id, status: 'PENDING', waitlist_order: null });
+        });
+        
+        await batch.commit();
+        showToast(`已成功應徵 ${selectedApplySlots.length} 堂代課！`);
+        createNotification(requester.id, `${currentUser.name} 應徵了您的 ${selectedApplySlots.length} 堂代課任務`, targetClass.id);
+        setSelectedApplySlots([]);
+      };
+
+      const handleCancelApp = (appObj) => {
+        showConfirm(`確定要取消此堂代課 (${batchClasses.find(c=>c.id===appObj.class_id)?.class_date}) 的應徵嗎？`, () => {
+          const oldOrder = appObj.waitlist_order;
+          const oldStatus = appObj.status;
+          window.fsMethods.updateDoc(getDocRef('applications', appObj.id), { status: 'CANCELLED', waitlist_order: null });
+          
+          if (oldStatus === 'ACCEPTED') {
+            window.fsMethods.updateDoc(getDocRef('classes', appObj.class_id), { status: 'OPEN' });
+            showToast("已取消。系統已重新開放該堂課的應徵！", "error");
+            createNotification(requester.id, `正取代課老師已取消 ${targetClass.course_name} 的代課，系統已重新開放應徵。`, targetClass.id);
+          } else if (oldStatus === 'WAITLISTED') {
+             batchApps.forEach(a => {
+                if (a.class_id === appObj.class_id && a.status === 'WAITLISTED' && a.waitlist_order > oldOrder) {
+                   const newOrder = a.waitlist_order - 1;
+                   window.fsMethods.updateDoc(getDocRef('applications', a.id), { waitlist_order: newOrder });
+                   createNotification(a.applicant_id, `您的候補順位已提升至第 ${newOrder} 位！`, a.class_id);
+                }
+             });
+             showToast("已取消您的候補。");
+          } else {
+            showToast("已取消您的應徵申請。");
+          }
+        });
+      };
+
+      const handleDeleteClass = (cId) => {
+        showConfirm("確定要刪除這筆代課需求嗎？", () => {
+          window.fsMethods.deleteDoc(getDocRef('classes', cId));
+          showToast("已成功刪除代課需求");
+          const remainingClasses = batchClasses.filter(c => c.id !== cId);
+          if (remainingClasses.length > 0) {
+             onViewDetail(remainingClasses[0].id);
+          } else {
+             onBack();
+          }
+        });
+      };
+
+      const handleEditClassSubmit = async (e) => {
+        e.preventDefault();
+        if (!window.fsMethods.writeBatch) return;
+        const batch = window.fsMethods.writeBatch(window.fsDb);
+        batchClasses.forEach(c => {
+           batch.update(getDocRef('classes', c.id), {
+              course_name: editClassData.course_name,
+              region: editClassData.region,
+              location: editClassData.location,
+              fee: editClassData.fee,
+              note: editClassData.note
+           });
+        });
+        await batch.commit();
+        setIsEditingClass(false);
+        showToast("代課資訊已全面更新！");
+      };
+
+      const handleAppStatusChange = (appObj, newStatus) => {
+        const actionNames = { ACCEPTED: '確認為正取', WAITLISTED: '設為候補', REJECTED: '婉拒', PENDING: '取消正取資格' };
+        showConfirm(`確定要${actionNames[newStatus]}嗎？`, () => {
+          const oldStatus = appObj.status;
+          const oldOrder = appObj.waitlist_order;
+
+          if (newStatus === 'ACCEPTED') {
+            const currentAcceptedApp = applications.find(a => a.class_id === appObj.class_id && a.status === 'ACCEPTED');
+            if (currentAcceptedApp && currentAcceptedApp.id !== appObj.id) {
+              showToast("該時段已經有一位正取老師！請先取消其資格。", "error");
+              return;
+            }
+          }
+
+          const updateData = { status: newStatus };
+          if (newStatus === 'ACCEPTED') {
+            updateData.waitlist_order = null;
+            window.fsMethods.updateDoc(getDocRef('classes', appObj.class_id), { status: 'MATCHED' });
+            createNotification(appObj.applicant_id, `恭喜！您的應徵已被確認為正取代課`, appObj.class_id);
+          } else if (newStatus === 'WAITLISTED') {
+            if (oldStatus !== 'WAITLISTED') {
+                const currentMax = Math.max(0, ...batchApps.filter(x => x.class_id === appObj.class_id && x.status === 'WAITLISTED').map(x => x.waitlist_order || 0));
+                updateData.waitlist_order = currentMax + 1;
+            }
+          } else if (newStatus === 'PENDING') {
+            updateData.waitlist_order = null;
+            window.fsMethods.updateDoc(getDocRef('classes', appObj.class_id), { status: 'OPEN' });
+          } else {
+            updateData.waitlist_order = null;
+          }
+
+          window.fsMethods.updateDoc(getDocRef('applications', appObj.id), updateData);
+          
+          if (oldStatus === 'WAITLISTED' && newStatus !== 'WAITLISTED') {
+             batchApps.forEach(a => {
+                if (a.class_id === appObj.class_id && a.status === 'WAITLISTED' && a.waitlist_order > oldOrder) {
+                   const newOrder = a.waitlist_order - 1;
+                   window.fsMethods.updateDoc(getDocRef('applications', a.id), { waitlist_order: newOrder });
+                   createNotification(a.applicant_id, `您的候補順位已提升至第 ${newOrder} 位！`, a.class_id);
+                }
+             });
+          }
+        });
+      };
+
+      const handleSendMessage = (e, targetAppId) => {
+        e.preventDefault();
+        if (!chatInput.trim() || !targetAppId) return;
+        const targetApp = applications.find(a => a.id === targetAppId);
+        if (!targetApp) return;
+
+        const newMsg = { id: 'm' + Date.now(), class_id: targetApp.class_id, application_id: targetAppId, sender_id: currentUser.id, content: chatInput.trim(), is_deleted: false, timestamp: Date.now() };
+        window.fsMethods.setDoc(getDocRef('messages', newMsg.id), newMsg);
+        setChatInput('');
+        
+        if (isRequester) {
+            createNotification(targetApp.applicant_id, `發案者私訊了您`, targetApp.class_id);
+        } else {
+            createNotification(requester.id, `${currentUser.name} 傳送了私密留言給您`, targetApp.class_id);
+        }
+      };
+
+      const renderChatMessages = (targetAppId) => {
+        const appMsgs = messages.filter(m => m.application_id === targetAppId).sort((a,b)=>a.timestamp-b.timestamp);
+        if (appMsgs.length === 0) return <div className="text-center text-sm text-gray-400 py-4 border-2 border-dashed border-gray-100 rounded-xl">尚無留言</div>;
+        
+        return appMsgs.map(msg => {
+          const isMe = msg.sender_id === currentUser.id;
+          const sender = users.find(u=>u.id===msg.sender_id);
+          if (msg.is_deleted) return <div key={msg.id} className={`text-xs text-gray-400 italic mb-3 ${isMe ? 'text-right' : 'text-left'}`}>訊息已刪除</div>;
+          return (
+            <div key={msg.id} className={`flex gap-2 mb-3 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
+              <img src={sender?.avatar || 'https://placehold.co/150'} alt="u" className="w-8 h-8 rounded-full mt-1 object-cover" />
+              <div className={`group relative max-w-[75%] rounded-2xl px-4 py-2 ${isMe ? 'bg-pink-100 text-pink-900 rounded-tr-sm' : 'bg-gray-100 text-gray-800 rounded-tl-sm'}`}>
+                <div className="text-[10px] font-bold mb-0.5 opacity-50">{sender?.name || '未知'}</div>
+                <div className="text-sm break-words">{msg.content}</div>
+                {isMe && <button onClick={() => window.fsMethods.updateDoc(getDocRef('messages', msg.id), { is_deleted: true })} className="absolute top-1/2 -translate-y-1/2 -left-8 text-gray-400 hover:text-red-500 transition-colors"><Trash2 size={16} /></button>}
+              </div>
+            </div>
+          );
+        });
+      };
+
+      const togglePayment = (cId, type) => {
+        const cls = classes.find(c => c.id === cId);
+        if (type === 'PAID_BY_A' && isRequester) {
+          const newStatus = cls.payment_status === 'UNPAID' ? 'PAID_BY_A' : 'UNPAID';
+          window.fsMethods.updateDoc(getDocRef('classes', cId), { payment_status: newStatus });
+          if (newStatus === 'PAID_BY_A') {
+             const acceptedApp = applications.find(a => a.class_id === cId && a.status === 'ACCEPTED');
+             if (acceptedApp) createNotification(acceptedApp.applicant_id, `發案者標示已匯款，請核對您的帳戶`, cId);
+          }
+        } else if (type === 'RECEIVED_BY_B' && !isRequester) {
+          if (cls.payment_status === 'UNPAID') return;
+          const newStatus = cls.payment_status === 'PAID_BY_A' ? 'RECEIVED_BY_B' : 'PAID_BY_A';
+          window.fsMethods.updateDoc(getDocRef('classes', cId), { 
+             payment_status: newStatus,
+             status: newStatus === 'RECEIVED_BY_B' ? 'COMPLETED' : 'MATCHED'
+          });
+          if (newStatus === 'RECEIVED_BY_B') {
+             createNotification(cls.requester_id, `代課者已確認收款，帳務結清`, cId);
+          }
+        }
+      };
+
+      const submitReview = () => {
+        if (!reviewTarget) return;
+        const newRev = { id: 'r' + Date.now(), class_id: reviewTarget.classId, reviewer_id: currentUser.id, reviewee_id: reviewTarget.revieweeId, ...reviewData };
+        window.fsMethods.setDoc(getDocRef('reviews', newRev.id), newRev);
+        setShowReviewForm(false);
+        setReviewData({ rating: 5, comment: '', tags: [] });
+        showToast("評價送出成功！對方的平均評等已同步更新。");
+      };
+
+      if (isEditingClass && editClassData) {
+        return (
+          <div className="animate-in slide-in-from-right-8 relative pb-10">
+            <button onClick={() => setIsEditingClass(false)} className="flex items-center gap-1 text-gray-500 mb-4 hover:text-pink-600 transition-colors"><ChevronLeft size={20} /> 返回詳情</button>
+            <h2 className="text-2xl font-bold mb-6 text-gray-800 ml-2">修改代課資訊 (套用於系列全時段)</h2>
+            <form onSubmit={handleEditClassSubmit} className="bg-white rounded-3xl p-6 shadow-sm border border-pink-50 space-y-5">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">課程名稱</label>
+                <input required type="text" className="w-full bg-gray-50 border border-gray-100 px-4 py-3 rounded-xl focus:ring-2 focus:ring-pink-300 outline-none" value={editClassData.course_name} onChange={e => setEditClassData({...editClassData, course_name: e.target.value})} />
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {COURSE_TAGS.map(tag => <button type="button" key={tag} onClick={() => setEditClassData({...editClassData, course_name: tag})} className="text-[10px] px-3 py-1 bg-pink-50 text-pink-600 rounded-full hover:bg-pink-100 font-medium transition-colors border border-pink-100">{tag}</button>)}
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">地區</label>
+                <input type="text" className="w-full bg-gray-50 border border-gray-100 px-4 py-3 rounded-xl focus:ring-2 focus:ring-pink-300 outline-none" value={editClassData.region || ''} onChange={e => setEditClassData({...editClassData, region: e.target.value})} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">上課地點 / 教室名稱</label>
+                <input required type="text" className="w-full bg-gray-50 border border-gray-100 px-4 py-3 rounded-xl focus:ring-2 focus:ring-pink-300 outline-none" value={editClassData.location} onChange={e => setEditClassData({...editClassData, location: e.target.value})} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">單堂代課費用 (NT$)</label>
+                <input required type="number" min="0" step="100" className="w-full bg-gray-50 border border-gray-100 px-4 py-3 rounded-xl focus:ring-2 focus:ring-pink-300 outline-none" value={editClassData.fee} onChange={e => setEditClassData({...editClassData, fee: e.target.value === '' ? '' : Number(e.target.value)})} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">備註事項</label>
+                <textarea className="w-full bg-gray-50 border border-gray-100 px-4 py-3 rounded-xl focus:ring-2 focus:ring-pink-300 outline-none h-20 resize-none text-sm" value={editClassData.note} onChange={e => setEditClassData({...editClassData, note: e.target.value})} />
+              </div>
+              <button type="submit" className="w-full bg-gradient-to-r from-pink-400 to-purple-500 text-white font-bold text-lg py-3.5 rounded-xl shadow-lg active:scale-95 transition-transform">儲存修改並套用</button>
+            </form>
+          </div>
+        );
+      }
+
+      return (
+        <div className="animate-in slide-in-from-right-8 relative pb-10">
+          <div className="flex justify-between items-center mb-4">
+             <button onClick={onBack} className="flex items-center gap-1 text-gray-500 hover:text-pink-600 transition-colors"><ChevronLeft size={20} /> 返回大廳</button>
+             {isRequester && batchClasses.every(c => c.status === 'OPEN') && (
+                <button onClick={() => { setEditClassData({course_name: targetClass.course_name, region: targetClass.region, location: targetClass.location, fee: targetClass.fee, note: targetClass.note || ''}); setIsEditingClass(true); }} className="text-sm font-bold bg-white text-gray-600 px-4 py-1.5 rounded-full shadow-sm flex items-center gap-1.5 border border-gray-100 hover:text-pink-600 transition-colors"><Edit2 size={14} /> 修改代課資訊</button>
+             )}
+          </div>
+          
+          <div className="bg-white rounded-3xl p-6 shadow-sm border border-pink-50 mb-6 relative overflow-hidden">
+            {batchClasses.length > 1 && <div className="absolute top-0 right-0 bg-indigo-500 text-white text-[10px] px-3 py-1.5 rounded-bl-xl font-bold flex items-center gap-1 shadow-sm"><Layers size={12}/> 系列 {batchClasses.length} 堂</div>}
+            <h2 className="text-2xl font-bold text-gray-800 mb-1">{targetClass.course_name}</h2>
+            <div className="flex items-center gap-2 mb-4 text-sm text-gray-500"><img src={requester?.avatar} className="w-5 h-5 rounded-full object-cover" /><span>{requester?.name} 徵求代課</span></div>
+
+            <div className="bg-pink-50/50 rounded-2xl p-4 space-y-2 mb-4">
+              <div className="flex items-center gap-2 text-sm text-gray-700"><MapPin size={16} className="text-rose-400" /> {targetClass.region ? `${targetClass.region} - ${targetClass.location}` : targetClass.location}</div>
+              <div className="font-bold text-pink-600 text-lg mt-2">NT$ {targetClass.fee} <span className="text-xs font-normal text-gray-400">/ 堂</span></div>
+            </div>
+            
+            {targetClass.note && (
+              <div className="bg-orange-50 text-orange-800 p-4 rounded-2xl text-sm mb-4 border border-orange-100">
+                <div className="font-bold mb-1 flex items-center gap-1"><AlertCircle size={14}/> 備註事項：</div>
+                <div className="whitespace-pre-wrap">{targetClass.note}</div>
+              </div>
+            )}
+
+            <h3 className="font-bold text-gray-800 mb-3 text-sm">時段列表</h3>
+            <div className="space-y-2 mb-4">
+              {batchClasses.map((cls, idx) => {
+                 const myAppForThis = batchApps.find(a => a.class_id === cls.id && a.applicant_id === currentUser.id && a.status !== 'CANCELLED');
+                 const isPast = new Date(cls.class_date) < new Date(getTodayStr());
+                 const canApply = !isRequester && cls.status === 'OPEN' && !myAppForThis && !isPast;
+                 const isMultiSelectable = canApply && batchClasses.length > 1;
+                 const statusLabel = getStatusLabel(cls, batchApps);
+                 
+                 return (
+                   <div key={cls.id} onClick={() => { if(isMultiSelectable) toggleSlotSelection(cls.id); }} className={`p-3 rounded-xl border flex items-center justify-between transition-colors ${isMultiSelectable ? 'cursor-pointer hover:bg-gray-50' : ''} ${isMultiSelectable && selectedApplySlots.includes(cls.id) ? 'bg-indigo-50 border-indigo-200' : 'bg-white border-gray-100'}`}>
+                     <div className="flex items-center gap-3">
+                       {isMultiSelectable && (
+                          <div className={`w-5 h-5 rounded flex items-center justify-center border transition-colors ${selectedApplySlots.includes(cls.id) ? 'bg-indigo-600 border-indigo-600' : 'border-gray-300 bg-white'}`}>
+                             {selectedApplySlots.includes(cls.id) && <CheckCircle2 size={14} className="text-white" />}
+                          </div>
+                       )}
+                       <div>
+                         <div className="font-bold text-sm text-gray-700">{cls.class_date} {getDayOfWeekStr(cls.class_date)}</div>
+                         <div className="text-xs text-gray-500">{cls.start_time} - {cls.end_time}</div>
+                       </div>
+                     </div>
+                     <div className="flex items-center gap-2">
+                       {myAppForThis ? (
+                          <div className="text-right">
+                             <div className={`text-[10px] font-bold px-2 py-1 shadow-sm rounded-lg ${myAppForThis.status==='ACCEPTED'?'bg-green-100 text-green-700 border border-green-200':myAppForThis.status==='WAITLISTED'?'bg-yellow-100 text-yellow-700 border border-yellow-200':'bg-blue-50 text-blue-600 border border-blue-100'}`}>{myAppForThis.status==='ACCEPTED'?'正取':myAppForThis.status==='WAITLISTED'?'候補':'審核中'}</div>
+                             {cls.status !== 'COMPLETED' && cls.payment_status === 'UNPAID' && <button onClick={(e)=>{ e.stopPropagation(); handleCancelApp(myAppForThis); }} className="text-[10px] text-red-500 underline mt-1.5 block w-full text-right">取消應徵</button>}
+                          </div>
+                       ) : (
+                          <div className={`text-[10px] font-bold px-2 py-1 shadow-sm rounded-lg ${statusLabel.text === '已過期' ? 'bg-gray-100 text-gray-500 border border-gray-200' : cls.status==='OPEN' ? 'bg-pink-100 text-pink-600 border border-pink-200' : 'bg-gray-100 text-gray-500 border border-gray-200'}`}>{statusLabel.text === '已過期' ? '已過期' : cls.status==='OPEN' ? '開放應徵' : '已滿/關閉'}</div>
+                       )}
+                       {isRequester && cls.status === 'OPEN' && <button onClick={(e)=>{ e.stopPropagation(); handleDeleteClass(cls.id); }} className="text-red-400 hover:text-red-600 p-1"><Trash2 size={16}/></button>}
+                     </div>
+                   </div>
+                 )
+              })}
+            </div>
+            
+            {!isRequester && batchClasses.length > 1 && selectedApplySlots.length > 0 && (
+               <button onClick={handleBatchApply} className="w-full bg-gradient-to-r from-indigo-500 to-blue-600 text-white font-bold py-3.5 rounded-xl shadow-md active:scale-95 transition-transform animate-in zoom-in">一鍵應徵勾選的 {selectedApplySlots.length} 個時段</button>
+            )}
+
+            {!isRequester && batchClasses.length === 1 && batchClasses[0].status === 'OPEN' && !batchApps.find(a => a.class_id === batchClasses[0].id && a.applicant_id === currentUser.id && a.status !== 'CANCELLED') && new Date(batchClasses[0].class_date) >= new Date(getTodayStr()) && (
+               <button onClick={() => handleSingleApply(batchClasses[0].id)} className="w-full bg-gradient-to-r from-indigo-500 to-blue-600 text-white font-bold py-3.5 rounded-xl shadow-md active:scale-95 transition-transform animate-in zoom-in mt-4">應徵代課</button>
+            )}
+          </div>
+
+          {}
+          {isRequester && (
+            <div className="mb-6">
+              <h3 className="text-lg font-bold text-gray-800 ml-1 mb-3">應徵狀況管理</h3>
+              <div className="space-y-4">
+                {batchClasses.map(clsObj => {
+                  const classApps = batchApps.filter(a => a.class_id === clsObj.id && a.status !== 'CANCELLED');
+                  return (
+                    <div key={clsObj.id} className="bg-white border border-gray-100 rounded-3xl p-5 shadow-sm">
+                      <div className="font-bold text-gray-800 border-b border-gray-50 pb-3 mb-3 flex items-center justify-between">
+                        <span>{clsObj.class_date} {getDayOfWeekStr(clsObj.class_date)} {clsObj.start_time}-{clsObj.end_time}</span>
+                        <span className="text-xs text-gray-500 font-normal">{classApps.length} 人應徵</span>
+                      </div>
+                      
+                      {classApps.length === 0 ? <div className="text-gray-400 text-sm text-center py-4 bg-gray-50 rounded-xl border border-dashed border-gray-200">尚無人應徵</div> : 
+                        <div className="space-y-4">
+                          {classApps.map(app => {
+                            const user = users.find(u => u.id === app.applicant_id);
+                            if(!user) return null;
+                            return (
+                              <div key={app.id} className="bg-gray-50 rounded-2xl p-4 border border-gray-100">
+                                 <div className="flex justify-between items-start mb-3">
+                                   <div className="flex items-center gap-3">
+                                     <img src={user.avatar} alt="u" className="w-10 h-10 rounded-full object-cover shadow-sm border border-white" />
+                                     <div>
+                                       <div className="font-bold text-gray-800 text-sm flex items-center gap-1">{user.name} <Star size={12} className="text-yellow-400 fill-current"/>{user.avg_rating}</div>
+                                       <button onClick={() => setSelectedResumeUser(user)} className="text-[10px] text-pink-500 underline mt-0.5 inline-block">查看履歷</button>
+                                     </div>
+                                   </div>
+                                   <div className={`text-xs font-bold px-3 py-1 shadow-sm rounded-lg ${app.status==='ACCEPTED'?'bg-green-100 text-green-700 border border-green-200':app.status==='WAITLISTED'?'bg-yellow-100 text-yellow-700 border border-yellow-200':'bg-blue-50 text-blue-600 border border-blue-100'}`}>
+                                     {app.status === 'ACCEPTED' ? '正取' : app.status === 'WAITLISTED' ? `候補 ${app.waitlist_order}` : app.status === 'PENDING' ? '審核中' : '婉拒'}
+                                   </div>
+                                 </div>
+                                 
+                                 {app.status === 'PENDING' && (
+                                   <div className="grid grid-cols-2 gap-2 mt-2">
+                                     <button onClick={() => handleAppStatusChange(app, 'ACCEPTED')} className="bg-green-500 text-white text-xs font-bold py-2.5 rounded-xl shadow-sm active:scale-95 transition-transform">確認正取</button>
+                                     <button onClick={() => handleAppStatusChange(app, 'WAITLISTED')} className="bg-white border border-yellow-300 text-yellow-600 text-xs font-bold py-2.5 rounded-xl shadow-sm active:scale-95 transition-transform">設為候補</button>
+                                   </div>
+                                 )}
+                                 {app.status === 'WAITLISTED' && <button onClick={() => handleAppStatusChange(app, 'ACCEPTED')} className="w-full mt-2 bg-green-500 text-white text-xs font-bold py-2.5 rounded-xl shadow-sm active:scale-95 transition-transform">轉為正取</button>}
+                                 
+                                 {app.status === 'ACCEPTED' && (
+                                   <div className="mt-3 border-t border-gray-200 pt-3">
+                                      {user.bank_account && (
+                                        <div className="text-sm bg-blue-50 text-blue-800 p-2.5 rounded-xl mb-3 flex items-center gap-2 border border-blue-100">
+                                          <Wallet size={16} className="shrink-0"/>
+                                          <div><span className="font-bold text-[10px] block mb-0.5 text-blue-500">匯款帳號</span><div className="tracking-wide font-medium">{user.bank_account}</div></div>
+                                        </div>
+                                      )}
+                                   
+                                      <h4 className="text-xs font-bold text-gray-500 mb-2 flex items-center gap-1.5"><MessageCircle size={14}/> 專屬私密對話</h4>
+                                      <div className="mb-3 max-h-32 overflow-y-auto pr-1 no-scrollbar bg-white p-3 rounded-xl border border-gray-100 shadow-inner">
+                                         {renderChatMessages(app.id)}
+                                      </div>
+                                      <form onSubmit={(e) => handleSendMessage(e, app.id)} className="flex gap-2 mb-4">
+                                         <input type="text" value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="回覆..." className="flex-1 bg-white border border-gray-200 rounded-full px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-pink-300 shadow-sm"/>
+                                         <button type="submit" className="bg-pink-500 text-white p-2 rounded-full hover:bg-pink-600 transition-colors shrink-0 shadow-md"><Send size={16} className="ml-0.5" /></button>
+                                      </form>
+
+                                      <div className="border-t border-gray-200 pt-3 space-y-3">
+                                         <label className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer ${clsObj.payment_status !== 'UNPAID' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-white hover:bg-gray-100 border-gray-200'}`}>
+                                            <input type="checkbox" className="w-5 h-5 accent-green-600" checked={clsObj.payment_status !== 'UNPAID'} onChange={() => togglePayment(clsObj.id, 'PAID_BY_A')} />
+                                            <span className="font-bold text-sm">我已匯款給代課者</span>
+                                         </label>
+                                         {clsObj.payment_status === 'RECEIVED_BY_B' && (
+                                            <div className="text-xs text-green-700 font-bold flex items-center gap-1 px-1">
+                                               <CheckCircle2 size={14}/> 代課者已確認收款，帳務結清
+                                            </div>
+                                         )}
+
+                                         {['MATCHED', 'COMPLETED'].includes(clsObj.status) && !reviews.find(r => r.class_id === clsObj.id && r.reviewee_id === app.applicant_id) && (
+                                            <button onClick={() => { setReviewTarget({ classId: clsObj.id, revieweeId: app.applicant_id }); setShowReviewForm(true); }} className="w-full bg-gradient-to-r from-yellow-400 to-orange-400 text-white font-bold py-2.5 rounded-xl shadow-sm flex justify-center items-center gap-2 mt-2">
+                                              <Star size={16} fill="currentColor" /> 給予評價
+                                            </button>
+                                         )}
+                                         
+                                         {clsObj.status !== 'COMPLETED' && clsObj.payment_status === 'UNPAID' && (
+                                           <button onClick={() => handleAppStatusChange(app, 'PENDING')} className="w-full text-xs text-gray-400 font-medium py-2 hover:text-red-500 underline underline-offset-2">取消其正取資格</button>
+                                         )}
+                                      </div>
+                                   </div>
+                                 )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      }
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {}
+          {!isRequester && batchApps.filter(a => a.applicant_id === currentUser.id && a.status !== 'CANCELLED').map(myApp => {
+             const clsObj = batchClasses.find(c=>c.id===myApp.class_id);
+             return (
+               <div key={myApp.id} className="bg-white rounded-3xl p-5 shadow-sm border border-pink-50 mb-6">
+                 <h3 className="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2"><MessageCircle size={16}/> {clsObj.class_date} {getDayOfWeekStr(clsObj.class_date)} 與發案者的對話</h3>
+                 <div className="mb-4 max-h-48 overflow-y-auto pr-2 no-scrollbar">
+                   {renderChatMessages(myApp.id)}
+                 </div>
+                 <form onSubmit={(e) => handleSendMessage(e, myApp.id)} className="flex gap-2">
+                   <input type="text" value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="私密回覆..." className="flex-1 bg-gray-50 border border-gray-100 rounded-full px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-pink-300"/>
+                   <button type="submit" className="bg-pink-500 text-white p-2 rounded-full hover:bg-pink-600 transition-colors shrink-0 shadow-md"><Send size={18} className="ml-0.5" /></button>
+                 </form>
+                 
+                 {['MATCHED', 'COMPLETED'].includes(clsObj.status) && myApp.status === 'ACCEPTED' && (
+                    <div className="mt-4 pt-4 border-t border-gray-100 space-y-2">
+                       {clsObj.payment_status === 'UNPAID' ? (
+                          <div className="text-xs text-gray-400 font-medium flex items-center gap-1 mb-2 px-1">
+                             <Clock size={14}/> 等待發案者確認匯款後方可操作
+                          </div>
+                       ) : (
+                          <div className="text-xs text-green-600 font-bold flex items-center gap-1 mb-2 px-1">
+                             <CheckCircle2 size={14}/> 發案者已標示匯款，請核對帳戶
+                          </div>
+                       )}
+                       <label className={`flex items-center gap-3 p-3 rounded-xl border transition-colors ${clsObj.payment_status === 'UNPAID' ? 'opacity-50 cursor-not-allowed bg-gray-50 border-gray-200' : clsObj.payment_status === 'RECEIVED_BY_B' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-white hover:bg-gray-50 border-gray-200 cursor-pointer'}`}>
+                         <input type="checkbox" className="w-5 h-5 accent-green-600" disabled={clsObj.payment_status === 'UNPAID'} checked={clsObj.payment_status === 'RECEIVED_BY_B'} onChange={() => togglePayment(clsObj.id, 'RECEIVED_BY_B')} />
+                         <span className="font-bold text-sm">我已確認收款</span>
+                       </label>
+                    </div>
+                 )}
+               </div>
+             )
+          })}
+
+          {}
+          {showReviewForm && reviewTarget && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in">
+              <div className="bg-white rounded-3xl p-6 w-full max-w-sm shadow-xl text-center animate-in zoom-in-95">
+                <h3 className="text-xl font-bold mb-4">評價代課老師</h3>
+                <div className="flex justify-center gap-2 mb-4">
+                  {[1,2,3,4,5].map(star => <button key={star} onClick={() => setReviewData({...reviewData, rating: star})}><Star size={36} fill={star <= reviewData.rating ? '#FBBF24' : 'none'} className={star <= reviewData.rating ? 'text-yellow-400 scale-110 transition-transform' : 'text-gray-300 transition-transform'} /></button>)}
+                </div>
+                <div className="text-xs text-gray-500 mb-2 font-bold text-left">點擊套用常用評價：</div>
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {['準時抵達教室', '教學專業清晰', '學生反應熱烈', '態度親切負責'].map(phrase => (
+                    <button type="button" key={phrase} onClick={() => setReviewData(prev => ({...prev, comment: prev.comment ? prev.comment + '，' + phrase : phrase}))} className="text-[10px] px-3 py-1.5 rounded-full font-bold transition-colors bg-pink-50 border border-pink-100 text-pink-600 hover:bg-pink-100 shadow-sm">+ {phrase}</button>
+                  ))}
+                </div>
+                <textarea className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-sm mb-5 h-24 outline-none focus:ring-2 focus:ring-indigo-300" placeholder="寫下評價或補充說明" value={reviewData.comment} onChange={e => setReviewData({...reviewData, comment: e.target.value})} />
+                <div className="flex gap-2">
+                  <button onClick={() => setShowReviewForm(false)} className="flex-1 py-3 text-gray-500 font-bold rounded-xl bg-gray-100 active:scale-95 transition-transform">稍後再評</button>
+                  <button onClick={submitReview} className="flex-1 py-3 text-white font-bold rounded-xl bg-gradient-to-r from-pink-500 to-purple-500 active:scale-95 transition-transform">送出評價</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className={`fixed inset-x-0 bottom-0 z-50 transition-transform duration-300 ease-out ${selectedResumeUser ? 'translate-y-0' : 'translate-y-full'}`}>
+            {selectedResumeUser && <div className="fixed inset-0 bg-black/20 backdrop-blur-sm -z-10 h-screen" onClick={() => setSelectedResumeUser(null)} />}
+            <div className="bg-white rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.1)] p-6 max-h-[85vh] overflow-y-auto pb-10">
+              <div className="w-12 h-1.5 bg-gray-200 rounded-full mx-auto mb-5" />
+              {selectedResumeUser && (
+                <>
+                  <div className="flex justify-between items-start mb-6">
+                    <div className="flex items-center gap-4">
+                      <img src={selectedResumeUser.avatar} alt="av" className="w-16 h-16 rounded-full border-2 border-pink-100 object-cover" />
+                      <div>
+                        <h3 className="text-xl font-bold">{selectedResumeUser.name}</h3>
+                        <div className="flex items-center gap-1 text-yellow-500 text-sm font-bold mt-1"><Star size={14} fill="currentColor"/> {selectedResumeUser.avg_rating} <span className="text-gray-400 font-normal">({selectedResumeUser.review_count})</span></div>
+                      </div>
+                    </div>
+                    <button onClick={() => setSelectedResumeUser(null)} className="p-2 text-gray-400 bg-gray-100 rounded-full hover:bg-gray-200 transition-colors"><XCircle size={20}/></button>
+                  </div>
+                  
+                  <div className="space-y-4">
+                    <div><h4 className="text-sm font-bold text-gray-500 mb-2">專長</h4><div className="flex gap-2 flex-wrap">{selectedResumeUser.skills.map(s => <span key={s} className="bg-pink-50 text-pink-600 text-xs px-2.5 py-1 rounded-full font-medium">#{s}</span>)}</div></div>
+                    {selectedResumeUser.certificates && selectedResumeUser.certificates.length > 0 && (
+                      <div><h4 className="text-sm font-bold text-gray-500 mb-2">證照</h4><div className="flex gap-2 flex-wrap">{selectedResumeUser.certificates.map(c => <span key={c} className="bg-indigo-50 text-indigo-600 text-xs px-2.5 py-1 rounded-full font-medium">{c}</span>)}</div></div>
+                    )}
+                    <div><h4 className="text-sm font-bold text-gray-500 mb-2">經歷</h4><p className="text-sm text-gray-700 bg-gray-50 p-4 rounded-xl leading-relaxed whitespace-pre-wrap">{selectedResumeUser.bio}</p></div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function AdminDashboardView({ classes, users, reviews, applications, getDocRef, showToast, showConfirm }) {
+      const [activeTab, setActiveTab] = useState('OVERVIEW');
+      
+      const totalUsers = users.length;
+      const activeClassesCount = classes.filter(c => c.status === 'OPEN' || c.status === 'MATCHED').length;
+      const totalCompletedAmount = classes.filter(c => c.status === 'COMPLETED').reduce((sum, c) => sum + (c.fee || 0), 0);
+
+      const handleSuspendUser = (user) => {
+        const newStatus = user.status === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED';
+        showConfirm(`確定要${newStatus === 'SUSPENDED' ? '停權' : '解除停權'} ${user.name} 嗎？`, () => {
+          window.fsMethods.updateDoc(getDocRef('users', user.id), { status: newStatus });
+          showToast(`已成功${newStatus === 'SUSPENDED' ? '停權' : '解除停權'}此會員。`);
+        });
+      };
+
+      const handleDeleteClass = (clsId) => {
+        showConfirm("確定要強制刪除這筆代課需求嗎？此操作無法還原。", () => {
+          window.fsMethods.deleteDoc(getDocRef('classes', clsId));
+          showToast("已成功強制刪除代課需求");
+        });
+      };
+
+      return (
+        <div className="animate-in fade-in slide-in-from-right-8 pb-10">
+          <h2 className="text-2xl font-bold mb-6 text-gray-800 ml-2 flex items-center gap-2"><Shield size={24} className="text-indigo-500" /> 系統管理後台</h2>
+          
+          <div className="flex gap-2 mb-6 bg-gray-100/50 p-1 rounded-2xl overflow-x-auto no-scrollbar">
+            <button onClick={() => setActiveTab('OVERVIEW')} className={`shrink-0 flex-1 py-2 px-3 text-sm font-bold rounded-xl transition-colors ${activeTab === 'OVERVIEW' ? 'bg-white shadow-sm text-indigo-600' : 'text-gray-500'}`}>數據總覽</button>
+            <button onClick={() => setActiveTab('USERS')} className={`shrink-0 flex-1 py-2 px-3 text-sm font-bold rounded-xl transition-colors ${activeTab === 'USERS' ? 'bg-white shadow-sm text-indigo-600' : 'text-gray-500'}`}>會員管理</button>
+            <button onClick={() => setActiveTab('CLASSES')} className={`shrink-0 flex-1 py-2 px-3 text-sm font-bold rounded-xl transition-colors ${activeTab === 'CLASSES' ? 'bg-white shadow-sm text-indigo-600' : 'text-gray-500'}`}>案件管理</button>
+          </div>
+
+          {activeTab === 'OVERVIEW' && (
+            <div className="grid grid-cols-2 gap-4">
+               <div className="bg-white p-6 rounded-3xl shadow-sm border border-indigo-50 flex flex-col items-center">
+                 <div className="text-xs text-gray-500 font-bold mb-1">總會員數</div>
+                 <div className="text-3xl font-bold text-indigo-600">{totalUsers}</div>
+               </div>
+               <div className="bg-white p-6 rounded-3xl shadow-sm border border-indigo-50 flex flex-col items-center">
+                 <div className="text-xs text-gray-500 font-bold mb-1">活躍代課案</div>
+                 <div className="text-3xl font-bold text-indigo-600">{activeClassesCount}</div>
+               </div>
+               <div className="bg-white p-6 rounded-3xl shadow-sm border border-indigo-50 flex flex-col items-center col-span-2">
+                 <div className="text-xs text-gray-500 font-bold mb-1">已結案總金額</div>
+                 <div className="text-3xl font-bold text-green-600">NT$ {totalCompletedAmount.toLocaleString()}</div>
+               </div>
+            </div>
+          )}
+
+          {activeTab === 'USERS' && (
+            <div className="space-y-4">
+              {users.map(u => (
+                <div key={u.id} className="bg-white p-5 rounded-3xl shadow-sm border border-indigo-50 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <img src={u.avatar} className="w-12 h-12 rounded-full border-2 border-gray-100 object-cover" />
+                    <div>
+                      <div className="font-bold text-sm text-gray-800 flex items-center gap-1">{u.name} {u.role==='ADMIN' && <Shield size={14} className="text-indigo-500"/>}</div>
+                      <div className="text-xs text-gray-500 mt-1 flex items-center gap-2">
+                        <span>{u.status === 'SUSPENDED' ? <span className="text-red-500 font-bold">停權中</span> : '正常帳號'}</span>
+                        <span className="flex items-center gap-0.5 text-yellow-500"><Star size={10} fill="currentColor"/> {u.avg_rating} ({u.review_count})</span>
+                      </div>
+                    </div>
+                  </div>
+                  {u.role !== 'SUPER_ADMIN' && u.role !== 'ADMIN' && (
+                    <button onClick={() => handleSuspendUser(u)} className={`text-xs font-bold px-4 py-2 rounded-full shadow-sm active:scale-95 transition-transform ${u.status === 'SUSPENDED' ? 'bg-gray-800 text-white' : 'bg-red-50 text-red-600 border border-red-100'}`}>
+                      {u.status === 'SUSPENDED' ? '解除停權' : '停權'}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeTab === 'CLASSES' && (
+             <div className="space-y-4 overflow-x-auto no-scrollbar">
+                <div className="min-w-[600px]">
+                    <div className="grid grid-cols-12 gap-2 text-xs font-bold text-gray-500 bg-gray-50 p-3 rounded-t-2xl border-b border-indigo-100">
+                      <div className="col-span-3">案件與時間</div>
+                      <div className="col-span-2">發案者</div>
+                      <div className="col-span-2 text-center">應徵人數</div>
+                      <div className="col-span-2">正取者</div>
+                      <div className="col-span-2 text-center">狀態</div>
+                      <div className="col-span-1 text-right">操作</div>
+                    </div>
+                    {classes.sort((a,b)=>new Date(b.created_at || 0)-new Date(a.created_at || 0)).map(c => {
+                      const reqUser = users.find(u => u.id === c.requester_id);
+                      const classApps = applications.filter(a => a.class_id === c.id && a.status !== 'CANCELLED');
+                      const acceptedApp = classApps.find(a => a.status === 'ACCEPTED');
+                      const acceptedUser = acceptedApp ? users.find(u => u.id === acceptedApp.applicant_id) : null;
+                      
+                      return (
+                        <div key={c.id} className="grid grid-cols-12 gap-2 items-center bg-white p-3 border-b border-indigo-50 hover:bg-gray-50 transition-colors text-sm last:rounded-b-2xl last:border-b-0">
+                           <div className="col-span-3">
+                             <div className="font-bold text-gray-800 truncate">{c.course_name}</div>
+                             <div className="text-[10px] text-gray-500">{c.class_date} {c.start_time}</div>
+                           </div>
+                           <div className="col-span-2 flex items-center gap-1.5 truncate">
+                             <img src={reqUser?.avatar} className="w-6 h-6 rounded-full object-cover shrink-0" />
+                             <span className="truncate text-xs font-medium">{reqUser?.name || '未知'}</span>
+                           </div>
+                           <div className="col-span-2 text-center font-bold text-indigo-600">{classApps.length} 人</div>
+                           <div className="col-span-2 flex items-center gap-1.5 truncate">
+                             {acceptedUser ? (
+                                <>
+                                  <img src={acceptedUser.avatar} className="w-6 h-6 rounded-full object-cover shrink-0" />
+                                  <span className="truncate text-xs font-medium">{acceptedUser.name}</span>
+                                </>
+                             ) : <span className="text-gray-400 text-xs">-</span>}
+                           </div>
+                           <div className="col-span-2 text-center">
+                             <span className={`text-[10px] px-2 py-1 rounded-lg font-bold shadow-sm inline-block w-full ${c.status === 'COMPLETED' ? 'bg-gray-100 text-gray-600' : c.status === 'MATCHED' ? 'bg-teal-50 text-teal-600' : 'bg-indigo-50 text-indigo-600'}`}>
+                                {c.status === 'OPEN' ? '徵求中' : c.status === 'MATCHED' ? '待上課' : '已結案'}
+                             </span>
+                           </div>
+                           <div className="col-span-1 text-right">
+                             <button onClick={() => handleDeleteClass(c.id)} className="text-red-400 bg-red-50 p-1.5 rounded-lg hover:text-red-600 hover:bg-red-100 transition-colors shadow-sm"><Trash2 size={16}/></button>
+                           </div>
+                        </div>
+                      );
+                    })}
+                </div>
+             </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
