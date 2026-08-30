@@ -16,7 +16,7 @@ import {
   TrendingUp,
   User,
 } from './components/icons/Icons';
-import { getDayOfWeekStr, getTodayStr, isUrgent } from './utils/formatters';
+import { getCourseStatusMeta, getDayOfWeekStr, getTodayStr, isUrgent, isExpiredCourse, isPaidAndCompleted } from './utils/formatters';
 
 function App() {
   const [currentView, setCurrentView] = useState('BOARD');
@@ -24,18 +24,23 @@ function App() {
   const [selectedClassId, setSelectedClassId] = useState(INITIAL_CLASSES[0].id);
   const [searchTerm, setSearchTerm] = useState('');
   const [filter, setFilter] = useState('ALL');
+  const [boardShowPast, setBoardShowPast] = useState(false);
 
   const courses = useMemo(
     () =>
       INITIAL_CLASSES.map((course) => ({
         ...course,
         requester: MOCK_USERS.find((user) => user.id === course.requester_id),
+        teacher: MOCK_USERS.find((user) => user.id === course.teacher_id),
       })),
     [],
   );
 
   const visibleClasses = useMemo(() => {
-    let result = courses.filter((course) => course.status === 'OPEN');
+    let result = courses.filter((course) => {
+      const active = course.status === 'OPEN' || course.status === 'MATCHED';
+      return active && (boardShowPast || !isExpiredCourse(course));
+    });
 
     if (searchTerm.trim()) {
       const query = searchTerm.toLowerCase();
@@ -55,8 +60,8 @@ function App() {
       result = result.filter((course) => course.fee >= 1000);
     }
 
-    return result.sort((a, b) => new Date(a.class_date) - new Date(b.class_date));
-  }, [courses, searchTerm, filter]);
+    return result.sort((a, b) => new Date(`${a.class_date}T${a.start_time}`) - new Date(`${b.class_date}T${b.start_time}`));
+  }, [courses, searchTerm, filter, boardShowPast]);
 
   const navigateTo = (view, classId = null) => {
     setCurrentView(view);
@@ -95,6 +100,8 @@ function App() {
             setFilter={setFilter}
             onSelectCourse={(id) => navigateTo('DETAIL', id)}
             currentUser={currentUser}
+            showPast={boardShowPast}
+            setShowPast={setBoardShowPast}
           />
         )}
 
@@ -104,23 +111,35 @@ function App() {
           <DetailView
             course={courses.find((item) => item.id === selectedClassId) || courses[0]}
             onBack={() => navigateTo('BOARD')}
+            currentUser={currentUser}
           />
         )}
 
-        {currentView === 'PROFILE' && <ProfileView currentUser={currentUser} courses={courses} />}
+        {currentView === 'PROFILE' && (
+          <ProfileView
+            currentUser={currentUser}
+            courses={courses}
+            onSwitchToTeacher={() => navigateTo('TEACHER')}
+            onSwitchToAdmin={() => navigateTo('ADMIN')}
+          />
+        )}
+
+        {currentView === 'TEACHER' && <TeacherView currentUser={currentUser} courses={courses} />}
+        {currentView === 'ADMIN' && <AdminView courses={courses} />}
       </main>
 
       <nav className="bottom-nav" aria-label="主要導覽">
         <NavItem icon={<Home size={22} />} label="大廳" active={currentView === 'BOARD'} onClick={() => navigateTo('BOARD')} />
         <NavItem icon={<PlusCircle size={22} />} label="發佈" active={currentView === 'CREATE'} onClick={() => navigateTo('CREATE')} />
         <NavItem icon={<User size={22} />} label="我的" active={currentView === 'PROFILE'} onClick={() => navigateTo('PROFILE')} />
-        <NavItem icon={<Shield size={22} />} label="後台" active={false} onClick={() => navigateTo('BOARD')} />
+        <NavItem icon={<Star size={22} />} label="老師" active={currentView === 'TEACHER'} onClick={() => navigateTo('TEACHER')} />
+        <NavItem icon={<Shield size={22} />} label="管理" active={currentView === 'ADMIN'} onClick={() => navigateTo('ADMIN')} />
       </nav>
     </div>
   );
 }
 
-function BoardView({ courses, searchTerm, setSearchTerm, filter, setFilter, onSelectCourse, currentUser }) {
+function BoardView({ courses, searchTerm, setSearchTerm, filter, setFilter, onSelectCourse, currentUser, showPast, setShowPast }) {
   return (
     <section className="board-view">
       <div className="panel search-panel">
@@ -134,6 +153,10 @@ function BoardView({ courses, searchTerm, setSearchTerm, filter, setFilter, onSe
           <button type="button" className={filter === 'ALL' ? 'filter-btn active' : 'filter-btn'} onClick={() => setFilter('ALL')}>全部案件</button>
           <button type="button" className={filter === 'URGENT' ? 'filter-btn active urgent' : 'filter-btn urgent'} onClick={() => setFilter('URGENT')}><Flame size={14} /> 急件優先</button>
           <button type="button" className={filter === 'HIGH_PAY' ? 'filter-btn active hot' : 'filter-btn hot'} onClick={() => setFilter('HIGH_PAY')}><TrendingUp size={14} /> 高時薪</button>
+          <label className="show-past-toggle">
+            <input type="checkbox" checked={showPast} onChange={() => setShowPast((value) => !value)} />
+            顯示已過期資訊
+          </label>
         </div>
       </div>
 
@@ -141,38 +164,42 @@ function BoardView({ courses, searchTerm, setSearchTerm, filter, setFilter, onSe
         {courses.length === 0 ? (
           <div className="empty-state">目前沒有符合的代課需求</div>
         ) : (
-          courses.map((course) => (
-            <article key={course.id} className="course-card" onClick={() => onSelectCourse(course.id)}>
-              <div className="card-badges">
-                {course.requester_id === currentUser.id && <span className="badge badge-pink">我的發佈</span>}
-                {isUrgent(course.class_date, course.start_time) && <span className="badge badge-red"><Flame size={12} /> 急件</span>}
-              </div>
+          courses.map((course) => {
+            const statusMeta = getCourseStatusMeta(course);
 
-              <div className="course-header">
-                <img src={course.requester?.avatar || 'https://placehold.co/150'} alt={course.requester?.name || 'requester'} />
-                <div>
-                  <h3>{course.course_name}</h3>
-                  <p>{course.requester?.name || '未知使用者'} 徵求代課</p>
+            return (
+              <article key={course.id} className="course-card" onClick={() => onSelectCourse(course.id)}>
+                <div className="card-badges">
+                  {course.requester_id === currentUser.id && <span className="badge badge-pink">我的發佈</span>}
+                  {isUrgent(course.class_date, course.start_time) && <span className="badge badge-red"><Flame size={12} /> 急件</span>}
                 </div>
-              </div>
 
-              <div className="meta-grid">
-                <span><Calendar size={15} /> {course.class_date} {getDayOfWeekStr(course.class_date)}</span>
-                <span><Clock size={15} /> {course.start_time}-{course.end_time}</span>
-                <span className="location"><MapPin size={15} /> {course.region} - {course.location}</span>
-              </div>
-
-              {course.note && <div className="note-pill">備註：{course.note}</div>}
-
-              <div className="card-footer">
-                <div>
-                  <strong>NT$ {course.fee}</strong>
-                  <span className="status-badge status-pink">徵求中・尚未應徵</span>
+                <div className="course-header">
+                  <img src={course.requester?.avatar || 'https://placehold.co/150'} alt={course.requester?.name || 'requester'} />
+                  <div>
+                    <h3>{course.course_name}</h3>
+                    <p>{course.requester?.name || '未知使用者'} 徵求代課</p>
+                  </div>
                 </div>
-                <button type="button">查看詳情</button>
-              </div>
-            </article>
-          ))
+
+                <div className="meta-grid">
+                  <span><Calendar size={15} /> {course.class_date} {getDayOfWeekStr(course.class_date)}</span>
+                  <span><Clock size={15} /> {course.start_time}-{course.end_time}</span>
+                  <span className="location"><MapPin size={15} /> {course.region} - {course.location}</span>
+                </div>
+
+                {course.note && <div className="note-pill">備註：{course.note}</div>}
+
+                <div className="card-footer">
+                  <div>
+                    <strong>NT$ {course.fee}</strong>
+                    <span className={`status-badge ${statusMeta.style}`}>{statusMeta.text}</span>
+                  </div>
+                  <button type="button">查看詳情</button>
+                </div>
+              </article>
+            );
+          })
         )}
       </div>
     </section>
@@ -297,8 +324,11 @@ function CreateRequestView({ currentUser, onBack }) {
   );
 }
 
-function DetailView({ course, onBack }) {
+function DetailView({ course, onBack, currentUser }) {
   if (!course) return <div className="panel empty-state">找不到該課程</div>;
+
+  const statusMeta = getCourseStatusMeta(course);
+  const canSeePaymentInfo = currentUser && (currentUser.id === course.requester_id || currentUser.id === course.teacher_id || currentUser.role === 'ADMIN');
 
   return (
     <section className="panel detail-panel">
@@ -308,7 +338,7 @@ function DetailView({ course, onBack }) {
           <p className="eyebrow">代課詳情</p>
           <h2>{course.course_name}</h2>
         </div>
-        <span className="status-badge status-pink">徵求中・尚未應徵</span>
+        <span className={`status-badge ${statusMeta.style}`}>{statusMeta.text}</span>
       </div>
 
       <div className="detail-grid">
@@ -323,12 +353,31 @@ function DetailView({ course, onBack }) {
         {course.note || '無特別說明'}
       </div>
 
+      <div className="detail-note">
+        <strong>評價：</strong>
+        {statusMeta.reviewText}
+      </div>
+
+      {canSeePaymentInfo && (
+        <div className="detail-note">
+          <strong>費用狀態：</strong>
+          {statusMeta.paymentText}
+        </div>
+      )}
+
+      {!canSeePaymentInfo && statusMeta.showPayment && (
+        <div className="detail-note muted-note">
+          <strong>費用狀態：</strong>
+          候補者不可查看匯款資訊
+        </div>
+      )}
+
       <button type="button" className="primary-button">我要應徵</button>
     </section>
   );
 }
 
-function ProfileView({ currentUser, courses }) {
+function ProfileView({ currentUser, courses, onSwitchToTeacher, onSwitchToAdmin }) {
   const myCourses = courses.filter((course) => course.requester_id === currentUser.id);
 
   return (
@@ -366,7 +415,147 @@ function ProfileView({ currentUser, courses }) {
         <h3>簡介</h3>
         <p>{currentUser.bio}</p>
       </div>
+
+      <div className="profile-links">
+        <button type="button" className="secondary-button" onClick={onSwitchToTeacher}>老師頁面</button>
+        <button type="button" className="secondary-button" onClick={onSwitchToAdmin}>管理者頁面</button>
+      </div>
     </section>
+  );
+}
+
+function TeacherView({ currentUser, courses }) {
+  const [showPast, setShowPast] = useState(false);
+
+  const relatedCourses = courses.filter(
+    (course) => course.requester_id === currentUser.id || course.teacher_id === currentUser.id,
+  );
+
+  const visibleCourses = relatedCourses.filter((course) => showPast || !isExpiredCourse(course));
+  const published = visibleCourses.filter((course) => course.requester_id === currentUser.id);
+  const applied = visibleCourses.filter((course) => course.teacher_id === currentUser.id && course.requester_id !== currentUser.id);
+
+  return (
+    <section className="panel teacher-panel">
+      <div className="panel-header-row">
+        <h2>老師頁面</h2>
+        <label className="toggle-line">
+          <input type="checkbox" checked={showPast} onChange={() => setShowPast((value) => !value)} />
+          顯示已過期資訊
+        </label>
+      </div>
+
+      <div className="mini-section">
+        <h3>我發布</h3>
+        {published.length === 0 ? (
+          <div className="empty-state small">目前沒有可顯示的發布案件</div>
+        ) : (
+          published.map((course) => <StatusRow key={course.id} course={course} />)
+        )}
+      </div>
+
+      <div className="mini-section">
+        <h3>我應徵／代課</h3>
+        {applied.length === 0 ? (
+          <div className="empty-state small">目前沒有代課紀錄</div>
+        ) : (
+          applied.map((course) => <StatusRow key={course.id} course={course} />)
+        )}
+      </div>
+    </section>
+  );
+}
+
+function AdminView({ courses }) {
+  const [showPast, setShowPast] = useState(false);
+  const [sortKey, setSortKey] = useState('NEAR');
+
+  const list = [...courses].filter((course) => showPast || !isExpiredCourse(course));
+  const sorted = [...list].sort((a, b) => {
+    const dateA = new Date(`${a.class_date}T${a.start_time || '00:00'}`);
+    const dateB = new Date(`${b.class_date}T${b.start_time || '00:00'}`);
+
+    if (sortKey === 'FAR') return dateB - dateA;
+    if (sortKey === 'NAME_AZ') {
+      const nameA = (a.requester?.name || '').toLowerCase();
+      const nameB = (b.requester?.name || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    }
+    if (sortKey === 'NAME_ZA') {
+      const nameA = (a.requester?.name || '').toLowerCase();
+      const nameB = (b.requester?.name || '').toLowerCase();
+      return nameB.localeCompare(nameA);
+    }
+    return dateA - dateB;
+  });
+
+  // 已結案總金額：只計算已完成且已結清、且非未到課的案件
+  const totalClosedAmount = courses
+    .filter((course) => isPaidAndCompleted(course))
+    .reduce((sum, course) => sum + Number(course.fee || 0), 0);
+
+  return (
+    <section className="panel admin-panel">
+      <div className="panel-header-row">
+        <h2>管理者頁面</h2>
+        <label className="toggle-line">
+          <input type="checkbox" checked={showPast} onChange={() => setShowPast((value) => !value)} />
+          顯示已過期資訊
+        </label>
+      </div>
+
+      <div className="summary-row">
+        <div className="summary-box">
+          <span>已結案總金額</span>
+          <strong>NT$ {totalClosedAmount}</strong>
+        </div>
+        <div className="summary-box">
+          <span>案件數</span>
+          <strong>{courses.length}</strong>
+        </div>
+      </div>
+
+      <div className="admin-tools">
+        <label>
+          <span>排序</span>
+          <select value={sortKey} onChange={(event) => setSortKey(event.target.value)}>
+            <option value="NEAR">時間：由近到遠</option>
+            <option value="FAR">時間：由遠到近</option>
+            <option value="NAME_AZ">用戶名稱：Ａ到Ｚ</option>
+            <option value="NAME_ZA">用戶名稱：Ｚ到Ａ</option>
+          </select>
+        </label>
+      </div>
+
+      <div className="admin-list">
+        {sorted.map((course) => {
+          const statusMeta = getCourseStatusMeta(course);
+          return (
+            <div key={course.id} className="admin-row">
+              <div>
+                <strong>{course.course_name}</strong>
+                <small>{course.class_date} {course.start_time}-{course.end_time}</small>
+              </div>
+              <span className={`status-badge ${statusMeta.style}`}>{statusMeta.text}</span>
+              <span className="fee-number">NT$ {course.fee}</span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function StatusRow({ course }) {
+  const statusMeta = getCourseStatusMeta(course);
+  return (
+    <div className="status-row">
+      <div>
+        <strong>{course.course_name}</strong>
+        <small>{course.class_date} {course.start_time}-{course.end_time}</small>
+      </div>
+      <span className={`status-badge ${statusMeta.style}`}>{statusMeta.text}</span>
+    </div>
   );
 }
 
