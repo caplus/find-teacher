@@ -572,12 +572,13 @@
 
     function CalendarView({ classes, onViewDetail, users, applications, currentUser }) {
       const [month, setMonth] = useState(() => new Date());
+      const uniqueClasses = classes.filter((item, index, list) => list.findIndex(candidate => candidate.id === item.id) === index);
       const year = month.getFullYear();
       const monthIndex = month.getMonth();
       const firstDay = new Date(year, monthIndex, 1).getDay();
       const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
       const cells = Array.from({ length: firstDay + daysInMonth }, (_, index) => index < firstDay ? null : index - firstDay + 1);
-      const classesByDay = classes.reduce((result, item) => {
+      const classesByDay = uniqueClasses.reduce((result, item) => {
         const date = new Date(`${item.class_date}T00:00:00`);
         if (date.getFullYear() === year && date.getMonth() === monthIndex) {
           result[date.getDate()] = [...(result[date.getDate()] || []), item];
@@ -607,7 +608,7 @@
               </div>;
             })}
           </div>
-          {classes.filter(cls => new Date(`${cls.class_date}T00:00:00`).getFullYear() === year && new Date(`${cls.class_date}T00:00:00`).getMonth() === monthIndex).length === 0 && <p className="text-center text-sm text-gray-400 mt-4">本月沒有符合的代課需求</p>}
+          {uniqueClasses.filter(cls => new Date(`${cls.class_date}T00:00:00`).getFullYear() === year && new Date(`${cls.class_date}T00:00:00`).getMonth() === monthIndex).length === 0 && <p className="text-center text-sm text-gray-400 mt-4">本月沒有符合的代課需求</p>}
         </div>
       );
     }
@@ -1370,6 +1371,14 @@
               <div className="space-y-4">
                 {batchClasses.map(clsObj => {
                   const classApps = batchApps.filter(a => a.class_id === clsObj.id && a.status !== 'CANCELLED');
+                  const sortedClassApps = [...classApps].sort((first, second) => {
+                    const getPriority = (app) => {
+                      if (app.status === 'ACCEPTED') return 0;
+                      if (app.status === 'WAITLISTED') return app.waitlist_order || 1;
+                      return 1000;
+                    };
+                    return getPriority(first) - getPriority(second);
+                  });
                   return (
                     <div key={clsObj.id} className="bg-white border border-gray-100 rounded-3xl p-5 shadow-sm">
                       <div className="font-bold text-gray-800 border-b border-gray-50 pb-3 mb-3 flex items-center justify-between">
@@ -1379,7 +1388,7 @@
                       
                       {classApps.length === 0 ? <div className="text-gray-400 text-sm text-center py-4 bg-gray-50 rounded-xl border border-dashed border-gray-200">尚無人應徵</div> : 
                         <div className="space-y-4">
-                          {classApps.map(app => {
+                          {sortedClassApps.map(app => {
                             const user = users.find(u => u.id === app.applicant_id);
                             if(!user) return null;
                             return (
@@ -1424,7 +1433,7 @@
                                         </div>
                                       )}
                                    
-                                      <h4 className="text-xs font-bold text-gray-500 mb-2 flex items-center gap-1.5"><MessageCircle size={14}/> 專屬私密對話</h4>
+                                      <h4 className="text-xs font-bold text-gray-500 mb-2 flex items-center gap-1.5"><MessageCircle size={14}/> 專屬私密對話 <span className="ml-auto text-[10px] text-pink-500">{app.status === 'ACCEPTED' ? '已正取' : app.status === 'WAITLISTED' ? `候補 ${app.waitlist_order || ''}` : app.status === 'PENDING' ? '審核中' : '已婉拒'}</span></h4>
                                       <div className="mb-3 max-h-32 overflow-y-auto pr-1 no-scrollbar bg-white p-3 rounded-xl border border-gray-100 shadow-inner">
                                          {renderChatMessages(app.id)}
                                       </div>
@@ -1473,7 +1482,7 @@
              const clsObj = batchClasses.find(c=>c.id===myApp.class_id);
              return (
                <div key={myApp.id} className="bg-white rounded-3xl p-5 shadow-sm border border-pink-50 mb-6">
-                 <h3 className="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2"><MessageCircle size={16}/> {clsObj.class_date} {getDayOfWeekStr(clsObj.class_date)} 與發案者的對話</h3>
+                 <h3 className="text-sm font-bold text-gray-800 mb-4 flex items-center gap-2"><MessageCircle size={16}/> {clsObj.class_date} {getDayOfWeekStr(clsObj.class_date)} {clsObj.start_time}-{clsObj.end_time} 與發案者的對話 <span className="ml-auto text-[10px] text-pink-500">{myApp.status === 'ACCEPTED' ? '已正取' : myApp.status === 'WAITLISTED' ? `候補 ${myApp.waitlist_order || ''}` : myApp.status === 'PENDING' ? '審核中' : '已婉拒'}</span></h3>
                  <div className="mb-4 max-h-48 overflow-y-auto pr-2 no-scrollbar">
                    {renderChatMessages(myApp.id)}
                  </div>
@@ -1482,17 +1491,11 @@
                    <button type="submit" className="bg-pink-500 text-white p-2 rounded-full hover:bg-pink-600 transition-colors shrink-0 shadow-md"><Send size={18} className="ml-0.5" /></button>
                  </form>
                  
-                 {['MATCHED', 'COMPLETED'].includes(clsObj.status) && myApp.status === 'ACCEPTED' && (
+                  {['MATCHED', 'COMPLETED'].includes(clsObj.status) && myApp.status === 'ACCEPTED' && clsObj.payment_status !== 'UNPAID' && (
                     <div className="mt-4 pt-4 border-t border-gray-100 space-y-2">
-                       {clsObj.payment_status === 'UNPAID' ? (
-                          <div className="text-xs text-gray-400 font-medium flex items-center gap-1 mb-2 px-1">
-                             <Clock size={14}/> 等待發案者確認匯款後方可操作
-                          </div>
-                       ) : (
-                          <div className="text-xs text-green-600 font-bold flex items-center gap-1 mb-2 px-1">
-                             <CheckCircle2 size={14}/> 發案者已標示匯款，請核對帳戶
-                          </div>
-                       )}
+                      <div className="text-xs text-green-600 font-bold flex items-center gap-1 mb-2 px-1">
+                        <CheckCircle2 size={14}/> 發案者已標示匯款，請核對帳戶
+                      </div>
                        <label className={`flex items-center gap-3 p-3 rounded-xl border transition-colors ${clsObj.payment_status === 'UNPAID' ? 'opacity-50 cursor-not-allowed bg-gray-50 border-gray-200' : clsObj.payment_status === 'RECEIVED_BY_B' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-white hover:bg-gray-50 border-gray-200 cursor-pointer'}`}>
                          <input type="checkbox" className="w-5 h-5 accent-green-600" disabled={clsObj.payment_status === 'UNPAID'} checked={clsObj.payment_status === 'RECEIVED_BY_B'} onChange={() => togglePayment(clsObj.id, 'RECEIVED_BY_B')} />
                          <span className="font-bold text-sm">我已確認收款</span>
