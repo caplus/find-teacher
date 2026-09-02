@@ -128,6 +128,11 @@
     const COURSE_TAGS = ['瑜珈', '皮拉提斯', '空中瑜珈', '皮拉提斯床', 'Zumba', 'TRX'];
 
     const getTodayStr = () => new Date().toISOString().split('T')[0];
+    const isExpiredClass = (cls) => {
+      if (!cls?.class_date) return false;
+      const endTime = cls.end_time || '23:59';
+      return new Date(`${cls.class_date}T${endTime}`) < new Date();
+    };
     const getDayOfWeekStr = (dateString) => {
         if (!dateString) return '';
         const days = ['日', '一', '二', '三', '四', '五', '六'];
@@ -147,7 +152,7 @@
     };
     
     const getStatusLabel = (cls, apps) => {
-      const isPast = new Date(cls.class_date) < new Date(getTodayStr());
+      const isPast = isExpiredClass(cls);
       
       if (cls.status === 'COMPLETED') {
         if (cls.payment_status === 'RECEIVED_BY_B') return { text: '任務已結案', style: 'bg-gray-100 text-gray-600 border border-gray-200' };
@@ -483,10 +488,11 @@
     function BoardView({ classes, users, applications, onViewDetail, currentUser }) {
       const [searchTerm, setSearchTerm] = useState('');
       const [filter, setFilter] = useState('ALL');
+      const [displayMode, setDisplayMode] = useState('LIST');
       
       let activeClasses = classes.filter(c => c.status === 'OPEN').filter(c => {
           // Hide expired classes for non-requesters
-          const isPast = new Date(c.class_date) < new Date(getTodayStr());
+          const isPast = isExpiredClass(c);
           if (isPast && c.requester_id !== currentUser.id) return false;
           return true;
       }).filter(c => 
@@ -508,9 +514,13 @@
               <button onClick={() => setFilter('ALL')} className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-colors ${filter === 'ALL' ? 'bg-gray-800 text-white' : 'bg-gray-100 text-gray-500'}`}>全部案件</button>
               <button onClick={() => setFilter('URGENT')} className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 transition-colors ${filter === 'URGENT' ? 'bg-red-500 text-white' : 'bg-red-50 text-red-500'}`}><Flame size={14}/> 急件優先</button>
               <button onClick={() => setFilter('HIGH_PAY')} className={`shrink-0 px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 transition-colors ${filter === 'HIGH_PAY' ? 'bg-yellow-500 text-white' : 'bg-yellow-50 text-yellow-600'}`}><TrendingUp size={14}/> 高時薪</button>
+              <div className="ml-auto shrink-0 flex bg-gray-100 rounded-full p-1">
+                <button type="button" onClick={() => setDisplayMode('LIST')} className={`px-3 py-1 rounded-full text-xs font-bold ${displayMode === 'LIST' ? 'bg-white text-pink-600 shadow-sm' : 'text-gray-500'}`}>列表</button>
+                <button type="button" onClick={() => setDisplayMode('CALENDAR')} className={`px-3 py-1 rounded-full text-xs font-bold ${displayMode === 'CALENDAR' ? 'bg-white text-pink-600 shadow-sm' : 'text-gray-500'}`}>日曆</button>
+              </div>
             </div>
           </div>
-          <div className="space-y-4">
+          {displayMode === 'LIST' ? <div className="space-y-4">
             {activeClasses.length === 0 ? <div className="text-center py-10 text-gray-400">目前沒有符合的代課需求</div> : 
               activeClasses.map(cls => {
                 const requester = users.find(u => u.id === cls.requester_id);
@@ -555,7 +565,49 @@
                 )
               })
             }
+          </div> : <CalendarView classes={activeClasses} onViewDetail={onViewDetail} users={users} applications={applications} currentUser={currentUser} />}
+        </div>
+      );
+    }
+
+    function CalendarView({ classes, onViewDetail, users, applications, currentUser }) {
+      const [month, setMonth] = useState(() => new Date());
+      const year = month.getFullYear();
+      const monthIndex = month.getMonth();
+      const firstDay = new Date(year, monthIndex, 1).getDay();
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+      const cells = Array.from({ length: firstDay + daysInMonth }, (_, index) => index < firstDay ? null : index - firstDay + 1);
+      const classesByDay = classes.reduce((result, item) => {
+        const date = new Date(`${item.class_date}T00:00:00`);
+        if (date.getFullYear() === year && date.getMonth() === monthIndex) {
+          result[date.getDate()] = [...(result[date.getDate()] || []), item];
+        }
+        return result;
+      }, {});
+
+      return (
+        <div className="bg-white rounded-3xl p-4 shadow-sm border border-pink-50">
+          <div className="flex justify-between items-center mb-4">
+            <button type="button" onClick={() => setMonth(new Date(year, monthIndex - 1, 1))} className="px-3 py-1 rounded-full bg-gray-100 text-gray-600 font-bold">上月</button>
+            <h3 className="font-bold text-gray-800">{year} 年 {monthIndex + 1} 月</h3>
+            <button type="button" onClick={() => setMonth(new Date(year, monthIndex + 1, 1))} className="px-3 py-1 rounded-full bg-gray-100 text-gray-600 font-bold">下月</button>
           </div>
+          <div className="grid grid-cols-7 text-center text-xs text-gray-400 mb-2">
+            {['日', '一', '二', '三', '四', '五', '六'].map(day => <span key={day}>{day}</span>)}
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {cells.map((day, index) => {
+              const dayClasses = day ? classesByDay[day] || [] : [];
+              return <div key={`${day || 'empty'}-${index}`} className="min-h-20 rounded-xl border border-gray-100 bg-gray-50/60 p-1">
+                {day && <div className="text-xs font-bold text-gray-500 mb-1">{day}</div>}
+                <div className="space-y-1">{dayClasses.map(cls => {
+                  const requester = users.find(user => user.id === cls.requester_id);
+                  return <button type="button" key={cls.id} onClick={() => onViewDetail(cls.id)} className="w-full text-left rounded-lg bg-pink-100 px-1.5 py-1 text-[10px] leading-tight text-pink-700 hover:bg-pink-200"><span className="block truncate font-bold">{cls.course_name}</span><span className="block truncate">{cls.start_time} {requester?.name || ''}</span></button>;
+                })}</div>
+              </div>;
+            })}
+          </div>
+          {classes.filter(cls => new Date(`${cls.class_date}T00:00:00`).getFullYear() === year && new Date(`${cls.class_date}T00:00:00`).getMonth() === monthIndex).length === 0 && <p className="text-center text-sm text-gray-400 mt-4">本月沒有符合的代課需求</p>}
         </div>
       );
     }
@@ -819,6 +871,19 @@
       const acceptanceRate = validApps.length > 0 ? Math.round((myApplications.filter(a => a.status === 'ACCEPTED' || a.classInfo.status === 'COMPLETED').length / validApps.length) * 100) : 0;
       
       const [activeTab, setActiveTab] = useState('INFO');
+      const [profileDisplayMode, setProfileDisplayMode] = useState('LIST');
+      const applicationClasses = myApplications
+        .filter(a => a.status !== 'CANCELLED' && a.status !== 'REJECTED')
+        .map(a => a.classInfo)
+        .filter((classInfo, index, list) => list.findIndex(item => item.id === classInfo.id) === index);
+      const displayToggle = (
+        <div className="flex justify-end mb-3">
+          <div className="flex bg-gray-100 rounded-full p-1">
+            <button type="button" onClick={() => setProfileDisplayMode('LIST')} className={`px-3 py-1 rounded-full text-xs font-bold ${profileDisplayMode === 'LIST' ? 'bg-white text-pink-600 shadow-sm' : 'text-gray-500'}`}>列表</button>
+            <button type="button" onClick={() => setProfileDisplayMode('CALENDAR')} className={`px-3 py-1 rounded-full text-xs font-bold ${profileDisplayMode === 'CALENDAR' ? 'bg-white text-pink-600 shadow-sm' : 'text-gray-500'}`}>日曆</button>
+          </div>
+        </div>
+      );
 
       return (
         <div className="animate-in fade-in pb-10">
@@ -902,7 +967,10 @@
 
           {activeTab === 'REQUESTS' && (
             <div className="space-y-3">
-              {myRequests.length === 0 ? <div className="text-center py-10 text-gray-400">無發佈紀錄</div> : 
+              {displayToggle}
+              {profileDisplayMode === 'CALENDAR' ? <CalendarView classes={myRequests} onViewDetail={onViewDetail} users={users} applications={applications} currentUser={currentUser} /> : null}
+              {profileDisplayMode === 'LIST' && (
+              myRequests.length === 0 ? <div className="text-center py-10 text-gray-400">無發佈紀錄</div> :
                 myRequests.sort((a,b)=>new Date(b.class_date)-new Date(a.class_date)).map(c => {
                   const label = getStatusLabel(c, applications);
                   return (
@@ -916,13 +984,16 @@
                     </div>
                   )
                 })
-              }
+              )}
             </div>
           )}
 
           {activeTab === 'APPS' && (
             <div className="space-y-3">
-              {myApplications.filter(a => a.status !== 'CANCELLED' && a.status !== 'REJECTED').length === 0 ? <div className="text-center py-10 text-gray-400">目前沒有進行中的應徵</div> : 
+              {displayToggle}
+              {profileDisplayMode === 'CALENDAR' ? <CalendarView classes={applicationClasses} onViewDetail={onViewDetail} users={users} applications={applications} currentUser={currentUser} /> : null}
+              {profileDisplayMode === 'LIST' && (
+              myApplications.filter(a => a.status !== 'CANCELLED' && a.status !== 'REJECTED').length === 0 ? <div className="text-center py-10 text-gray-400">目前沒有進行中的應徵</div> :
                 myApplications.filter(a => a.status !== 'CANCELLED' && a.status !== 'REJECTED').sort((a,b)=>new Date(b.classInfo.class_date)-new Date(a.classInfo.class_date)).map(a => {
                   const reqUser = users.find(u => u.id === a.classInfo.requester_id);
                   return (
@@ -937,7 +1008,7 @@
                     </div>
                   )
                 })
-              }
+              )}
             </div>
           )}
         </div>
@@ -951,7 +1022,7 @@
       const [showReviewForm, setShowReviewForm] = useState(false);
       const [reviewTarget, setReviewTarget] = useState(null); 
       const [reviewData, setReviewData] = useState({ rating: 5, comment: '', tags: [] });
-      const [chatInput, setChatInput] = useState('');
+      const [chatInputs, setChatInputs] = useState({});
       const [selectedApplySlots, setSelectedApplySlots] = useState([]);
       const [isEditingClass, setIsEditingClass] = useState(false);
       const [editClassData, setEditClassData] = useState(null);
@@ -973,6 +1044,12 @@
 
       const handleSingleApply = async (cId) => {
         if (!window.fsMethods) return;
+        const classToApply = classes.find(c => c.id === cId);
+        if (isExpiredClass(classToApply)) {
+          console.info('[class] blocked expired application', { classId: cId });
+          showToast('此案件已過期，無法應徵。', 'error');
+          return;
+        }
         const newAppId = 'a' + Date.now() + Math.random().toString(36).substring(7);
         await window.fsMethods.setDoc(getDocRef('applications', newAppId), { id: newAppId, class_id: cId, applicant_id: currentUser.id, status: 'PENDING', waitlist_order: null });
         showToast(`已成功應徵代課！`);
@@ -981,6 +1058,11 @@
 
       const handleBatchApply = async () => {
         if (selectedApplySlots.length === 0) { showToast("請勾選欲應徵的時段", "error"); return; }
+        if (selectedApplySlots.some(cId => isExpiredClass(classes.find(c => c.id === cId)))) {
+          console.info('[class] blocked expired batch application', { classIds: selectedApplySlots });
+          showToast('已過期的案件無法應徵。', 'error');
+          return;
+        }
         if (!window.fsMethods.writeBatch) return;
 
         const batch = window.fsMethods.writeBatch(window.fsDb);
@@ -1053,6 +1135,11 @@
       };
 
       const handleAppStatusChange = (appObj, newStatus) => {
+        if (isExpiredClass(classes.find(c => c.id === appObj.class_id))) {
+          console.info('[class] blocked expired application review', { applicationId: appObj.id, classId: appObj.class_id });
+          showToast('此案件已過期，無法再審核應徵。', 'error');
+          return;
+        }
         const actionNames = { ACCEPTED: '確認為正取', WAITLISTED: '設為候補', REJECTED: '婉拒', PENDING: '取消正取資格' };
         showConfirm(`確定要${actionNames[newStatus]}嗎？`, () => {
           const oldStatus = appObj.status;
@@ -1099,13 +1186,15 @@
 
       const handleSendMessage = (e, targetAppId) => {
         e.preventDefault();
+        const chatInput = chatInputs[targetAppId] || '';
         if (!chatInput.trim() || !targetAppId) return;
         const targetApp = applications.find(a => a.id === targetAppId);
         if (!targetApp) return;
 
         const newMsg = { id: 'm' + Date.now(), class_id: targetApp.class_id, application_id: targetAppId, sender_id: currentUser.id, content: chatInput.trim(), is_deleted: false, timestamp: Date.now() };
         window.fsMethods.setDoc(getDocRef('messages', newMsg.id), newMsg);
-        setChatInput('');
+        console.info('[message] sent', { messageId: newMsg.id, classId: newMsg.class_id, applicationId: targetAppId });
+        setChatInputs(previous => ({ ...previous, [targetAppId]: '' }));
         
         if (isRequester) {
             createNotification(targetApp.applicant_id, `發案者私訊了您`, targetApp.class_id);
@@ -1231,7 +1320,7 @@
             <div className="space-y-2 mb-4">
               {batchClasses.map((cls, idx) => {
                  const myAppForThis = batchApps.find(a => a.class_id === cls.id && a.applicant_id === currentUser.id && a.status !== 'CANCELLED');
-                 const isPast = new Date(cls.class_date) < new Date(getTodayStr());
+                 const isPast = isExpiredClass(cls);
                  const canApply = !isRequester && cls.status === 'OPEN' && !myAppForThis && !isPast;
                  const isMultiSelectable = canApply && batchClasses.length > 1;
                  const statusLabel = getStatusLabel(cls, batchApps);
@@ -1308,13 +1397,23 @@
                                    </div>
                                  </div>
                                  
-                                 {app.status === 'PENDING' && (
+                                 {app.status === 'PENDING' && !isExpiredClass(clsObj) && (
                                    <div className="grid grid-cols-2 gap-2 mt-2">
                                      <button onClick={() => handleAppStatusChange(app, 'ACCEPTED')} className="bg-green-500 text-white text-xs font-bold py-2.5 rounded-xl shadow-sm active:scale-95 transition-transform">確認正取</button>
                                      <button onClick={() => handleAppStatusChange(app, 'WAITLISTED')} className="bg-white border border-yellow-300 text-yellow-600 text-xs font-bold py-2.5 rounded-xl shadow-sm active:scale-95 transition-transform">設為候補</button>
                                    </div>
                                  )}
-                                 {app.status === 'WAITLISTED' && <button onClick={() => handleAppStatusChange(app, 'ACCEPTED')} className="w-full mt-2 bg-green-500 text-white text-xs font-bold py-2.5 rounded-xl shadow-sm active:scale-95 transition-transform">轉為正取</button>}
+                                 {app.status === 'WAITLISTED' && !isExpiredClass(clsObj) && <button onClick={() => handleAppStatusChange(app, 'ACCEPTED')} className="w-full mt-2 bg-green-500 text-white text-xs font-bold py-2.5 rounded-xl shadow-sm active:scale-95 transition-transform">轉為正取</button>}
+                                 {app.status !== 'ACCEPTED' && (
+                                   <div className="mt-3 border-t border-gray-200 pt-3">
+                                     <h4 className="text-xs font-bold text-gray-500 mb-2 flex items-center gap-1.5"><MessageCircle size={14}/> 專屬私密對話</h4>
+                                     <div className="mb-3 max-h-32 overflow-y-auto pr-1 no-scrollbar bg-white p-3 rounded-xl border border-gray-100 shadow-inner">{renderChatMessages(app.id)}</div>
+                                     <form onSubmit={(e) => handleSendMessage(e, app.id)} className="flex gap-2">
+                                       <input type="text" value={chatInputs[app.id] || ''} onChange={e => setChatInputs(previous => ({ ...previous, [app.id]: e.target.value }))} placeholder="回覆..." className="flex-1 bg-white border border-gray-200 rounded-full px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-pink-300 shadow-sm"/>
+                                       <button type="submit" className="bg-pink-500 text-white p-2 rounded-full hover:bg-pink-600 transition-colors shrink-0 shadow-md"><Send size={16} className="ml-0.5" /></button>
+                                     </form>
+                                   </div>
+                                 )}
                                  
                                  {app.status === 'ACCEPTED' && (
                                    <div className="mt-3 border-t border-gray-200 pt-3">
@@ -1330,7 +1429,7 @@
                                          {renderChatMessages(app.id)}
                                       </div>
                                       <form onSubmit={(e) => handleSendMessage(e, app.id)} className="flex gap-2 mb-4">
-                                         <input type="text" value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="回覆..." className="flex-1 bg-white border border-gray-200 rounded-full px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-pink-300 shadow-sm"/>
+                                         <input type="text" value={chatInputs[app.id] || ''} onChange={e => setChatInputs(previous => ({ ...previous, [app.id]: e.target.value }))} placeholder="回覆..." className="flex-1 bg-white border border-gray-200 rounded-full px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-pink-300 shadow-sm"/>
                                          <button type="submit" className="bg-pink-500 text-white p-2 rounded-full hover:bg-pink-600 transition-colors shrink-0 shadow-md"><Send size={16} className="ml-0.5" /></button>
                                       </form>
 
@@ -1351,7 +1450,7 @@
                                             </button>
                                          )}
                                          
-                                         {clsObj.status !== 'COMPLETED' && clsObj.payment_status === 'UNPAID' && (
+                                         {clsObj.status !== 'COMPLETED' && clsObj.payment_status === 'UNPAID' && !isExpiredClass(clsObj) && (
                                            <button onClick={() => handleAppStatusChange(app, 'PENDING')} className="w-full text-xs text-gray-400 font-medium py-2 hover:text-red-500 underline underline-offset-2">取消其正取資格</button>
                                          )}
                                       </div>
@@ -1379,7 +1478,7 @@
                    {renderChatMessages(myApp.id)}
                  </div>
                  <form onSubmit={(e) => handleSendMessage(e, myApp.id)} className="flex gap-2">
-                   <input type="text" value={chatInput} onChange={e => setChatInput(e.target.value)} placeholder="私密回覆..." className="flex-1 bg-gray-50 border border-gray-100 rounded-full px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-pink-300"/>
+                   <input type="text" value={chatInputs[myApp.id] || ''} onChange={e => setChatInputs(previous => ({ ...previous, [myApp.id]: e.target.value }))} placeholder="私密回覆..." className="flex-1 bg-gray-50 border border-gray-100 rounded-full px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-pink-300"/>
                    <button type="submit" className="bg-pink-500 text-white p-2 rounded-full hover:bg-pink-600 transition-colors shrink-0 shadow-md"><Send size={18} className="ml-0.5" /></button>
                  </form>
                  
